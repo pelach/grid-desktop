@@ -228,11 +228,17 @@ class GridDesktopTagsExtension(GObject.GObject, Nautilus.MenuProvider, Nautilus.
         row._tag_rc_blocked = True
 
     def _patch_sidebar_icons(self):
+        seen = set()
         app = Gtk.Application.get_default()
-        if not app:
-            return True
-        for win in app.get_windows():
-            self._walk_and_replace(win)
+        if app:
+            for win in app.get_windows():
+                seen.add(win)
+                self._walk_and_replace(win)
+        toplevels = Gtk.Window.get_toplevels()
+        for i in range(toplevels.get_n_items()):
+            win = toplevels.get_item(i)
+            if win and win not in seen:
+                self._walk_and_replace(win)
         return True
 
     def _walk_and_replace(self, widget):
