@@ -427,3 +427,7 @@ export function addWebRadioWidget(settings, width = 4, height = 2, stations = nu
 export function addF1Widget(settings, width = 4, height = 4) {
     addWidget(settings, { id: nextWidgetId(settings, 'f1'), type: 'f1' }, width, height);
 }
+
+export function addMediaReminderWidget(settings, width = 4, height = 4) {
+    addWidget(settings, { id: nextWidgetId(settings, 'mediaReminder'), type: 'mediaReminder' }, width, height);
+}

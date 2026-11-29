@@ -12,3 +12,4 @@ export { createTodayHistoryNode } from './todayHistory.js';
 export { createWatermindNode } from './watermind.js';
 export { createSteamRecentNode } from './steamRecent.js';
 export { createF1HubNode } from './f1Hub.js';
+export { createMediaReminderNode } from './mediaReminder.js';

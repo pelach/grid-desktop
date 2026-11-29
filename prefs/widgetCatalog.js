@@ -318,6 +318,13 @@ export const STORE_WIDGETS = Object.freeze({
         customIcon: 'icons/f1-symbolic.svg',
         fallbackIconName: 'trophy-symbolic',
     },
+    mediaReminder: {
+        title: 'Media Reminder',
+        description: 'Track your series progress across DVD, Blu-ray, and streaming by season, disc, and episode.',
+        gridSize: '4x4',
+        thumbnail: 'personal/mediaReminder.svg',
+        fallbackIconName: 'video-x-generic-symbolic',
+    },
 
     // ── Time & Calendar ────────────────────────────────────────────────
     timeAndDate: {
@@ -570,7 +577,8 @@ export const STORE_CATEGORIES = Object.freeze({
         'memoryDonut',
         'audioMixer',
         'calculator',
-        'f1'
+        'f1',
+        'mediaReminder'
 
     ],
 });
@@ -742,6 +750,8 @@ function getStoreWidgetKey(widget) {
             return 'webRadio';
         case 'f1':
             return 'f1';
+        case 'mediaReminder':
+            return 'mediaReminder'
         default:
             return null;
     }

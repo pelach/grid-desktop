@@ -68,6 +68,7 @@ import {
     addScreenTimeWidget,
     addTodayHistoryWidget,
     addF1Widget,
+    addMediaReminderWidget,
 } from './widgetAdders.js';
 
 // ── Widget Dialogs (kategóriák szerint rendezve) ────────────────────────
@@ -319,6 +320,7 @@ export function buildStorePage(window, settings, extensionPath) {
                 def(STORE_WIDGETS.lavaLamp, () => addLavaLampWidget(settings)),
                 def(STORE_WIDGETS.steamRecent, () => openAddSteamRecentDialog(window, settings)),
                 def(STORE_WIDGETS.f1, () => addF1Widget(settings)),
+                def(STORE_WIDGETS.mediaReminder, () => addMediaReminderWidget(settings)),
             ]
         }
     ];
