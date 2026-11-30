@@ -66,7 +66,8 @@ export function createGFlowNode(config, width, height, xPosition, yPosition) {
         y_align: Clutter.ActorAlign.START,
     });
     const headerIcon = new St.Icon({
-        icon_name: 'media-playlist-repeat-symbolic',
+        icon_name: 'io.github.pelach.GFlow-symbolic',
+        fallback_icon_name: 'media-playlist-repeat-symbolic',
         style: `color: ${textColor};`,
         y_align: Clutter.ActorAlign.CENTER,
     });
