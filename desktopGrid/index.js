@@ -49,6 +49,7 @@ import { resolveWeatherLayoutVariant } from '../widgets/weather/weatherCommon.js
 
 import { syncDesktopIcons, monitorDesktop, stopMonitor } from '../utils/desktopIcons.js';
 
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 const GRID_LINE_ALPHA = 0.45;
 const EDIT_OVERLAY_ALPHA = 0.45;
@@ -69,13 +70,13 @@ export const DesktopGrid = GObject.registerClass(
             this.settings = settings;
             this.metadata = metadata;
 
-            let desktopMonitorIdleId = 0;
+            this._desktopMonitorIdleId = 0;
             monitorDesktop(this.settings, () => {
-                if (desktopMonitorIdleId) {
-                    GLib.Source.remove(desktopMonitorIdleId);
+                if (this._desktopMonitorIdleId) {
+                    GLib.Source.remove(this._desktopMonitorIdleId);
                 }
-                desktopMonitorIdleId = GLib.timeout_add(GLib.PRIORITY_DEFAULT_IDLE, 100, () => {
-                    desktopMonitorIdleId = 0;
+                this._desktopMonitorIdleId = GLib.timeout_add(GLib.PRIORITY_DEFAULT_IDLE, 100, () => {
+                    this._desktopMonitorIdleId = 0;
                     if (!isActorDestroyed(this)) {
                         this._applyWidgetChanges();
                     }
@@ -110,22 +111,30 @@ export const DesktopGrid = GObject.registerClass(
 
             this.can_focus = true;
 
-            this._keyPressId = this.connect('key-press-event', (_actor, event) => {
+            this._keyPressId = global.stage.connect('key-press-event', (_actor, event) => {
+                if (!this.visible || Main.modalCount > 0 || global.display.focus_window !== null)
+                    return Clutter.EVENT_PROPAGATE;
+
+                const selection = this._selectedWidgetIds;
+                if (!selection || selection.size === 0)
+                    return Clutter.EVENT_PROPAGATE;
+
+                // Ha épp szövegmezőben (pl. átnevezésnél) gépelünk, ne nyúljunk bele
+                const focus = global.stage.get_key_focus();
+                if (focus instanceof Clutter.Text || focus instanceof St.Entry)
+                    return Clutter.EVENT_PROPAGATE;
+
                 const symbol = event.get_key_symbol();
 
                 // DELETE: Egyedi vagy csoportos törlés biztonsági szűréssel
                 if (symbol === Clutter.KEY_Delete || symbol === Clutter.KEY_KP_Delete) {
-                    if (this._selectedWidgetIds && this._selectedWidgetIds.size > 0) {
-                        this._deleteSelectedWidgets();
-                        return Clutter.EVENT_STOP;
-                    }
+                    this._deleteSelectedWidgets();
+                    return Clutter.EVENT_STOP;
                 }
-                // pace Sushi indítás
+
+                // SPACE: Sushi indítás
                 if (symbol === Clutter.KEY_space) {
-                    const selection = this._selectedWidgetIds;
-                    
-                    // Csak akkor indítjuk, ha pontosan 1 widget van kijelölve
-                    if (selection && selection.size === 1) {
+                    if (selection.size === 1) {
                         const selectedId = [...selection][0];
                         const node = this.widgetNodes.get(selectedId);
                         const widgetData = node?.widgetData;
@@ -141,15 +150,16 @@ export const DesktopGrid = GObject.registerClass(
                         }
                     }
                 }
-                //ESC minden kijelölés törlés
+
+                // ESC: minden kijelölés törlése
                 if (symbol === Clutter.KEY_Escape) {
                     this._clearWidgetSelection();
                     return Clutter.EVENT_STOP;
                 }
-                //rename F2-re
+
+                // F2: átnevezés
                 if (symbol === Clutter.KEY_F2) {
-                    const selection = this._selectedWidgetIds;
-                    if (selection && selection.size === 1) {
+                    if (selection.size === 1) {
                         const selectedId = [...selection][0];
                         const node = this.widgetNodes.get(selectedId);
                         const widgetData = node?.widgetData;
@@ -164,7 +174,6 @@ export const DesktopGrid = GObject.registerClass(
                     }
                 }
 
-
                 return Clutter.EVENT_PROPAGATE;
             });
             
@@ -175,6 +184,7 @@ export const DesktopGrid = GObject.registerClass(
                     if (this._selectedWidgetIds && this._selectedWidgetIds.size > 1) {
                         openMultiSelectionContextMenu(this, event);
                     } else {
+                        this._clearWidgetSelection();
                         openContextMenu(this, event);
                     }
                     return Clutter.EVENT_STOP;
@@ -237,65 +247,6 @@ export const DesktopGrid = GObject.registerClass(
             if (DesktopGrid._activeInstances) {
                 DesktopGrid._activeInstances.forEach(grid => grid._toggleGridOverlay(show));
             }
-        }
-
-        destroy() {
-            stopMonitor();
-            if (this._contextMenuCloseIdleId) {
-                GLib.Source.remove(this._contextMenuCloseIdleId);
-                this._contextMenuCloseIdleId = null;
-            }
-
-            if (DesktopGrid._activeInstances) {
-                DesktopGrid._activeInstances.delete(this);
-            }
-
-            if (this.signalIds && this.settings) {
-                this.signalIds.forEach(id => this.settings.disconnect(id));
-                this.signalIds = [];
-            }
-
-            this.interfaceSettings = null;
-
-            removeContextMenu(this);
-
-            if (this._backgroundPressId) {
-                this.disconnect(this._backgroundPressId);
-                this._backgroundPressId = 0;
-            }
-            this._cancelSelectionDrag();
-            this._clearWidgetSelection();
-            if (this._pendingDesktopOpenId) {
-                GLib.Source.remove(this._pendingDesktopOpenId);
-                this._pendingDesktopOpenId = 0;
-            }
-
-            this._menuManager = null;
-
-            this.editOverlayCanvases.forEach(box => {
-                if (!isActorDestroyed(box)) box.destroy();
-            });
-            this.editOverlayCanvases = [];
-
-            if (this._gridLineCanvas) {
-                if (!isActorDestroyed(this._gridLineCanvas)) {
-                    this._gridLineCanvas.destroy();
-                }
-                this._gridLineCanvas = null;
-            }
-
-            this.widgetNodes.forEach(node => {
-                if (!isActorDestroyed(node)) node.destroy();
-            });
-            this.widgetNodes.clear();
-            this._nodeConfigs.clear();
-
-            if (this._keyPressId) {
-                this.disconnect(this._keyPressId);
-                this._keyPressId = 0;
-            }
-
-            super.destroy();
         }
 
         _setupSettingsListeners() {
@@ -991,6 +942,70 @@ export const DesktopGrid = GObject.registerClass(
 
             const globalSettings = readGlobalSettings(this.settings, this.interfaceSettings);
             this._createNodeFactory(this._layout, globalSettings)(target);
+        }
+
+        destroy() {
+            stopMonitor();
+            if (this._contextMenuCloseIdleId) {
+                GLib.Source.remove(this._contextMenuCloseIdleId);
+                this._contextMenuCloseIdleId = null;
+            }
+
+            if (DesktopGrid._activeInstances) {
+                DesktopGrid._activeInstances.delete(this);
+            }
+
+            if (this.signalIds && this.settings) {
+                this.signalIds.forEach(id => this.settings.disconnect(id));
+                this.signalIds = [];
+            }
+
+            this.interfaceSettings = null;
+
+            removeContextMenu(this);
+
+            if (this._backgroundPressId) {
+                this.disconnect(this._backgroundPressId);
+                this._backgroundPressId = 0;
+            }
+            this._cancelSelectionDrag();
+            this._clearWidgetSelection();
+            if (this._pendingDesktopOpenId) {
+                GLib.Source.remove(this._pendingDesktopOpenId);
+                this._pendingDesktopOpenId = 0;
+            }
+
+            this._menuManager = null;
+
+            this.editOverlayCanvases.forEach(box => {
+                if (!isActorDestroyed(box)) box.destroy();
+            });
+            this.editOverlayCanvases = [];
+
+            if (this._gridLineCanvas) {
+                if (!isActorDestroyed(this._gridLineCanvas)) {
+                    this._gridLineCanvas.destroy();
+                }
+                this._gridLineCanvas = null;
+            }
+
+            this.widgetNodes.forEach(node => {
+                if (!isActorDestroyed(node)) node.destroy();
+            });
+            this.widgetNodes.clear();
+            this._nodeConfigs.clear();
+
+            if (this._keyPressId) {
+                global.stage.disconnect(this._keyPressId);
+                this._keyPressId = 0;
+            }
+
+            if (this._desktopMonitorIdleId) {
+                GLib.Source.remove(this._desktopMonitorIdleId);
+                this._desktopMonitorIdleId = 0;
+            }
+            
+            super.destroy();
         }
     }
 );
