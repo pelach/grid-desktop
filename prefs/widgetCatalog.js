@@ -325,7 +325,13 @@ export const STORE_WIDGETS = Object.freeze({
         thumbnail: 'personal/mediaReminder.svg',
         fallbackIconName: 'video-x-generic-symbolic',
     },
-
+    gFlow: {
+        title: 'G-Glow widgets',
+        description: 'Track your series progress across DVD, Blu-ray, and streaming by season, disc, and episode.',
+        gridSize: '4x2',
+        thumbnail: 'personal/gFlow.svg',
+        fallbackIconName: 'video-x-generic-symbolic',
+    },
     // ── Time & Calendar ────────────────────────────────────────────────
     timeAndDate: {
         title: 'Time & Date',
@@ -578,7 +584,8 @@ export const STORE_CATEGORIES = Object.freeze({
         'audioMixer',
         'calculator',
         'f1',
-        'mediaReminder'
+        'mediaReminder',
+        'gFlow'
 
     ],
 });
@@ -751,7 +758,9 @@ function getStoreWidgetKey(widget) {
         case 'f1':
             return 'f1';
         case 'mediaReminder':
-            return 'mediaReminder'
+            return 'mediaReminder';
+        case 'gFlow':
+            return 'gFlow';
         default:
             return null;
     }

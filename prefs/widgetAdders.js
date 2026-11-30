@@ -431,3 +431,7 @@ export function addF1Widget(settings, width = 4, height = 4) {
 export function addMediaReminderWidget(settings, width = 4, height = 4) {
     addWidget(settings, { id: nextWidgetId(settings, 'mediaReminder'), type: 'mediaReminder' }, width, height);
 }
+
+export function addGFlowWidget(settings, width = 4, height = 2) {
+    addWidget(settings, { id: nextWidgetId(settings, 'gFlow'), type: 'gFlow' }, width, height);
+}

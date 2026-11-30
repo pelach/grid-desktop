@@ -1446,3 +1446,27 @@ export function buildWebRadioSettings(group, widget, saveHandlers) {
         target.stations = stations.filter(s => s.name && s.url);
     });
 }
+
+export function buildGFlowSettings(container, widget, saveHandlers) {
+    const titleRow = new Adw.EntryRow({
+        title: 'Widget Title',
+        text: widget.customTitle || 'G-Flow',
+    });
+    container.add(titleRow);
+
+    const layoutKeys = ['tiles', 'list'];
+    const layoutLabels = ['Colorful Cards (2 Columns)', 'Compact List'];
+    const layoutRow = new Adw.ComboRow({
+        title: 'Display Style',
+        model: new Gtk.StringList({ strings: layoutLabels }),
+    });
+    const currentLayout = widget.layoutMode || 'tiles';
+    const layoutIdx = layoutKeys.indexOf(currentLayout);
+    layoutRow.set_selected(layoutIdx >= 0 ? layoutIdx : 0);
+    container.add(layoutRow);
+
+    saveHandlers.push((target) => {
+        target.customTitle = titleRow.get_text().trim() || 'G-Flow';
+        target.layoutMode = layoutKeys[layoutRow.get_selected()] || 'tiles';
+    });
+}

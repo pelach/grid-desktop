@@ -31,6 +31,7 @@ import {
     buildSteamRecentSettings,
     buildDualClockSettings,
     buildWebRadioSettings,
+    buildGFlowSettings,
 } from './widgetSettings.js';
 
 export function buildWidgetEditPanel(parentWindow, widget, settings, onSavedCallback) {
@@ -143,6 +144,9 @@ export function buildWidgetEditPanel(parentWindow, widget, settings, onSavedCall
             break;
         case 'webRadio':
             buildWebRadioSettings(group, widget, saveHandlers);
+            break;
+        case 'gFlow':
+            buildGFlowSettings(group, widget, saveHandlers);
             break;
     }
 

@@ -113,6 +113,7 @@ export const MIN_WIDGET_SIZES = Object.freeze({
     'calculator': { minCols: 2, minRows: 4 },
     'f1': { minCols: 4, minRows: 4 },
     'mediaReminder': { minCols: 4, minRows: 4 },
+    'gFow': { minCols: 4, minRows: 4 },
 
     // Szabadon méretezhető média
     'app-launcher': { minCols: 2, minRows: 2 },
@@ -642,6 +643,7 @@ const SIZE_PRESETS = {
     'calculator': [[2, 4], [3, 5], [4, 6]],
     'f1': [[4, 4], [6, 6], [8, 8]],
     'mediaReminder': [[4, 4], [6, 6], [8, 8]],
+    'gFlow': [[4, 2], [6, 3], [8, 4]],
 };
 
 export const FREE_FLOW_SIZE_TYPES = ['image', 'slideshow'];
