@@ -170,6 +170,10 @@ A high-performance desktop widget ecosystem and icon manager for GNOME Shell, po
 - **Wellness & Habits**: Smart 8-hour hydration tracker (Watermind), daily streaks logger, and emotional mood trends.
 - **Activity & Feeds**: GitHub contribution heat map, active screen time analytics, daily historical milestones, news reader, and ambient decorative LavaLamp.
 - **Steam Recent**: View Steam recent games
+- **F1**: Follow the next Formula1 race weeknd with live countdown, session schedule, circurit map and driver standings.
+- **Media Reminder**: Track your series progress across DVD, Blu-ray, and streaming by season, disc, and episode.
+- **G-Flow**: Live-synced quick-run cards and list view for automation rules pinned from [G-Flow](https://github.com/pelach/g-flow) with custom card colors and icons.
+
 ---
 
 ## Compatibility
@@ -220,9 +224,12 @@ To enable color tag emblems, right-click tag menus, and live sidebar tag filteri
    ```bash
    mkdir -p ~/.local/share/nautilus-python/extensions
    cp grid_desktop_tags.py ~/.local/share/nautilus-python/extensions/
+   ```
 
 3. **Restart Nautilus:**
+   ```bash
    nautilus -q
+   ```
 ---
 
 ## Development and Debugging

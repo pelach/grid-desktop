@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 120" width="240" height="120">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#242429" />
+      <stop offset="100%" stop-color="#19191d" />
+    </linearGradient>
+    <linearGradient id="tileBlue" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#4a95eb" />
+      <stop offset="100%" stop-color="#296bc2" />
+    </linearGradient>
+    <linearGradient id="tileGreen" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#3cd48e" />
+      <stop offset="100%" stop-color="#239e66" />
+    </linearGradient>
+    <linearGradient id="tileOrange" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f2741d" />
+      <stop offset="100%" stop-color="#c94f00" />
+    </linearGradient>
+    <linearGradient id="tilePurple" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#a654c2" />
+      <stop offset="100%" stop-color="#783291" />
+    </linearGradient>
+  </defs>
+
+  
+  <rect x="2" y="2" width="236" height="116" rx="16" fill="url(#bgGrad)" stroke="#38383f" stroke-width="2" />
+
+  
+  <path d="M16 15 h10 l-2.5 -2.5 M26 15 l-2.5 2.5 M26 21 h-10 l2.5 -2.5 M16 21 l2.5 2.5" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" opacity="0.85" />
+  <rect x="33" y="15" width="44" height="6" rx="3" fill="#ffffff" opacity="0.8" />
+
+  
+  <rect x="14" y="30" width="102" height="35" rx="10" fill="url(#tileBlue)" />
+  <circle cx="29" cy="47.5" r="6" fill="none" stroke="#ffffff" stroke-width="1.8" opacity="0.95" />
+  <polygon points="27.5,44.8 32,47.5 27.5,50.2" fill="#ffffff" opacity="0.95" />
+  <rect x="42" y="44.5" width="54" height="6" rx="3" fill="#ffffff" opacity="0.92" />
+
+  
+  <rect x="124" y="30" width="102" height="35" rx="10" fill="url(#tileGreen)" />
+  <rect x="134" y="42.5" width="11" height="10" rx="2.5" fill="none" stroke="#14261c" stroke-width="1.8" />
+  <rect x="151" y="44.5" width="58" height="6" rx="3" fill="#14261c" opacity="0.88" />
+
+  
+  <rect x="14" y="72" width="102" height="35" rx="10" fill="url(#tileOrange)" />
+  <path d="M25 85 l5 4.5 l-5 4.5 M31 94 h5" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+  <rect x="42" y="86.5" width="48" height="6" rx="3" fill="#ffffff" opacity="0.92" />
+
+  
+  <rect x="124" y="72" width="102" height="35" rx="10" fill="url(#tilePurple)" />
+  <path d="M139.5 84 a5.5 5.5 0 1 0 4.5 8.5 a4.5 4.5 0 0 1 -4.5 -8.5 z" fill="#ffffff" opacity="0.95" />
+  <rect x="151" y="86.5" width="52" height="6" rx="3" fill="#ffffff" opacity="0.92" />
+</svg>

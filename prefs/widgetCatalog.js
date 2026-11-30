@@ -326,11 +326,11 @@ export const STORE_WIDGETS = Object.freeze({
         fallbackIconName: 'video-x-generic-symbolic',
     },
     gFlow: {
-        title: 'G-Glow widgets',
-        description: 'Track your series progress across DVD, Blu-ray, and streaming by season, disc, and episode.',
+        title: 'G-Flow Automations',
+        description: 'Quick-run cards synced live from your G-Flow desktop automation rules.',
         gridSize: '4x2',
         thumbnail: 'personal/gFlow.svg',
-        fallbackIconName: 'video-x-generic-symbolic',
+        fallbackIconName: 'media-playlist-repeat-symbolic',
     },
     // ── Time & Calendar ────────────────────────────────────────────────
     timeAndDate: {
