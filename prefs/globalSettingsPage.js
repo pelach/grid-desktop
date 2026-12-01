@@ -3,7 +3,7 @@ import Adw from 'gi://Adw';
 import Gio from 'gi://Gio';
 import { createSwitchRow } from './aestheticControls.js';
 import { createOpenMeteoCitySearch } from './weatherSearch.js';
-import { getWidgets, saveWidgets } from '../utils/widgetUtils.js';
+import { getWidgets, saveWidgets, getProfileNames, getActiveProfile, switchProfile, createProfile, deleteProfile, renameProfile} from '../utils/widgetUtils.js';
 import { clearBox, getConnectedMonitorsCount, buildMonitorEntries } from './displayUtils.js';
 
 
@@ -58,6 +58,139 @@ export function buildGlobalSettingsPage(settings) {
         monitorGroup.add(singleMonitorRow);
     }
     page.add(monitorGroup);
+    //profil
+    const profileGroup = new Adw.PreferencesGroup({
+        title: 'Layout Profiles',
+        description: 'Manage your saved widget layout presets. Switch active profiles from the desktop right-click menu.',
+    });
+
+    const profilesListBox = new Gtk.ListBox({
+        selection_mode: Gtk.SelectionMode.NONE,
+        css_classes: ['boxed-list'],
+        margin_bottom: 12,
+    });
+    profileGroup.add(profilesListBox);
+
+    const rebuildProfilesList = () => {
+        clearBox(profilesListBox);
+        const names = getProfileNames(settings);
+        const active = getActiveProfile(settings);
+
+        for (const pName of names) {
+            const isDefault = pName === 'default';
+            const isActive = pName === active;
+
+            const row = new Adw.ActionRow({
+                title: pName,
+                subtitle: isActive ? 'Active profile' : '',
+            });
+
+            if (!isDefault) {
+                const editBtn = new Gtk.Button({
+                    icon_name: 'document-edit-symbolic',
+                    valign: Gtk.Align.CENTER,
+                    tooltip_text: 'Rename profile',
+                    css_classes: ['flat'],
+                });
+
+                editBtn.connect('clicked', () => {
+                    // Inline átnevező sorra cseréljük a sort
+                    const renameRow = new Adw.EntryRow({
+                        title: 'Rename Profile',
+                        text: pName,
+                        show_apply_button: true,
+                    });
+
+                    const cancelBtn = new Gtk.Button({
+                        icon_name: 'window-close-symbolic',
+                        valign: Gtk.Align.CENTER,
+                        tooltip_text: 'Cancel',
+                        css_classes: ['flat'],
+                    });
+                    cancelBtn.connect('clicked', () => rebuildProfilesList());
+                    renameRow.add_suffix(cancelBtn);
+
+                    renameRow.connect('apply', () => {
+                        const nextName = renameRow.get_text().trim();
+                        if (nextName && nextName !== pName && renameProfile(settings, pName, nextName)) {
+                            rebuildProfilesList();
+                        } else {
+                            rebuildProfilesList();
+                        }
+                    });
+
+                    const rowIndex = row.get_index();
+                    profilesListBox.remove(row);
+                    profilesListBox.insert(renameRow, rowIndex);
+                    renameRow.grab_focus();
+                });
+                row.add_suffix(editBtn);
+
+                const deleteBtn = new Gtk.Button({
+                    icon_name: 'user-trash-symbolic',
+                    valign: Gtk.Align.CENTER,
+                    tooltip_text: 'Delete profile',
+                    css_classes: ['flat', 'destructive-action'],
+                });
+                deleteBtn.connect('clicked', () => {
+                    if (deleteProfile(settings, pName)) {
+                        rebuildProfilesList();
+                    }
+                });
+                row.add_suffix(deleteBtn);
+            }
+
+            profilesListBox.append(row);
+        }
+    };
+
+    rebuildProfilesList();
+
+    const newProfileRow = new Adw.EntryRow({
+        title: 'New Profile Name',
+        show_apply_button: false,
+    });
+
+    const createCopyBtn = new Gtk.Button({
+        label: 'Clone Current',
+        valign: Gtk.Align.CENTER,
+        tooltip_text: 'Create profile copying current widgets',
+    });
+    createCopyBtn.connect('clicked', () => {
+        const name = newProfileRow.get_text().trim();
+        if (name && createProfile(settings, name, true)) {
+            newProfileRow.set_text('');
+            rebuildProfilesList();
+        }
+    });
+
+    const createEmptyBtn = new Gtk.Button({
+        label: 'Create Empty',
+        valign: Gtk.Align.CENTER,
+        css_classes: ['suggested-action'],
+        tooltip_text: 'Create a blank profile',
+    });
+    createEmptyBtn.connect('clicked', () => {
+        const name = newProfileRow.get_text().trim();
+        if (name && createProfile(settings, name, false)) {
+            newProfileRow.set_text('');
+            rebuildProfilesList();
+        }
+    });
+
+    newProfileRow.add_suffix(createCopyBtn);
+    newProfileRow.add_suffix(createEmptyBtn);
+    profileGroup.add(newProfileRow);
+
+    const profileSignals = [
+        settings.connect('changed::active-profile', () => rebuildProfilesList()),
+        settings.connect('changed::widget-profiles', () => rebuildProfilesList()),
+    ];
+    page.connect('destroy', () => {
+        profileSignals.forEach(id => settings.disconnect(id));
+    });
+
+    page.add(profileGroup);
 
     // DRAG AND DROP
     const dragDropGroup = new Adw.PreferencesGroup({

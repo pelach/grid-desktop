@@ -14,8 +14,26 @@ import { screenTimeEngine } from './utils/screenTimeEngine.js';
 import { enableDashContextMenu, disableDashContextMenu } from './utils/dashIntegration.js';
 import { clearStorageEngine } from './utils/storageEngine.js';
 import { stopMonitor, syncDesktopIcons } from './utils/desktopIcons.js';
-import { getWidgets, saveWidgets } from './utils/widgetUtils.js';
+import { getWidgets, saveWidgets, getProfileNames, getActiveProfile, switchProfile } from './utils/widgetUtils.js';
 
+const GRID_DBUS_XML = `
+<node>
+  <interface name="org.gnome.Shell.Extensions.GridDesktop">
+    <method name="SetProfile">
+      <arg type="s" name="name" direction="in"/>
+      <arg type="b" name="success" direction="out"/>
+    </method>
+    <method name="GetActiveProfile">
+      <arg type="s" name="name" direction="out"/>
+    </method>
+    <method name="GetProfiles">
+      <arg type="as" name="names" direction="out"/>
+    </method>
+    <signal name="ProfileChanged">
+      <arg type="s" name="name"/>
+    </signal>
+  </interface>
+</node>`;
 
 export default class GridgetsExtension extends Extension {
     enable() {
@@ -178,9 +196,31 @@ export default class GridgetsExtension extends Extension {
         });
 
         enableDashContextMenu();
+
+        this._dbusImpl = Gio.DBusExportedObject.wrapJSObject(GRID_DBUS_XML, {
+            SetProfile: (name) => switchProfile(this._settings, name),
+            GetActiveProfile: () => getActiveProfile(this._settings),
+            GetProfiles: () => getProfileNames(this._settings),
+        });
+        this._dbusImpl.export(Gio.DBus.session, '/org/gnome/Shell/Extensions/GridDesktop');
+
+        this._settingSignalIds.push(
+            this._settings.connect('changed::active-profile', () => {
+                if (this._dbusImpl) {
+                    const active = getActiveProfile(this._settings);
+                    this._dbusImpl.emit_signal('ProfileChanged', new GLib.Variant('(s)', [active]));
+                }
+            })
+        );
     }
 
     disable() {
+        
+        if (this._dbusImpl) {
+            this._dbusImpl.unexport();
+            this._dbusImpl = null;
+        }
+
         stopMonitor();
         disableDashContextMenu();
         

@@ -851,14 +851,7 @@ export function serializeWidgets(widgets) {
     return JSON.stringify(widgets || []);
 }
 
-export function saveWidgets(settings, widgets) {
-    if (!settings) return;
-    try {
-        settings.set_string('widgets', serializeWidgets(widgets));
-    } catch (e) {
 
-    }
-}
 
 /** Generates a unique widget ID by incrementing the highest existing counter for the given prefix. */
 export function nextWidgetId(settings, prefix) {
@@ -985,4 +978,127 @@ export function calculateDesktopIconPositions(files, settings, gridCols, gridRow
         }
     }
     return icons;
+}
+
+export function getProfilesMap(settings) {
+    if (!settings) return { default: [] };
+    try {
+        const raw = settings.get_string('widget-profiles');
+        const parsed = raw ? JSON.parse(raw) : {};
+        if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed))
+            return { default: [] };
+        if (!Array.isArray(parsed.default)) {
+            parsed.default = getWidgets(settings).filter(w => !w.isDesktopIcon);
+        }
+        return parsed;
+    } catch (e) {
+        return { default: [] };
+    }
+}
+
+export function getProfileNames(settings) {
+    const map = getProfilesMap(settings);
+    const names = Object.keys(map);
+    if (!names.includes('default'))
+        names.unshift('default');
+    return names;
+}
+
+export function getActiveProfile(settings) {
+    if (!settings) return 'default';
+    return settings.get_string('active-profile') || 'default';
+}
+
+export function saveWidgets(settings, widgets) {
+    if (!settings) return;
+    try {
+        const list = widgets || [];
+        settings.set_string('widgets', serializeWidgets(list));
+
+        // Aktív profil automatikus szinkronizálása (csak a valódi widgetek, ikonok nélkül)
+        const active = getActiveProfile(settings);
+        const map = getProfilesMap(settings);
+        map[active] = list.filter(w => !w.isDesktopIcon);
+        settings.set_string('widget-profiles', JSON.stringify(map));
+    } catch (e) {
+    }
+}
+
+export function switchProfile(settings, targetName) {
+    if (!settings || !targetName) return false;
+    const cleanName = targetName.trim();
+    const map = getProfilesMap(settings);
+    if (!Array.isArray(map[cleanName]))
+        return false;
+
+    const currentActive = getActiveProfile(settings);
+    if (currentActive === cleanName)
+        return true;
+
+    // Először mentjük a jelenlegi profil állapotát
+    const currentAll = getWidgets(settings);
+    map[currentActive] = currentAll.filter(w => !w.isDesktopIcon);
+
+    // Megtartjuk az asztali ikonokat, és lecseréljük a widgeteket az új profiléra
+    const desktopIcons = currentAll.filter(w => w.isDesktopIcon);
+    const nextWidgets = [...desktopIcons, ...JSON.parse(JSON.stringify(map[cleanName]))];
+
+    settings.set_string('widget-profiles', JSON.stringify(map));
+    settings.set_string('active-profile', cleanName);
+    settings.set_string('widgets', serializeWidgets(nextWidgets));
+    return true;
+}
+
+export function createProfile(settings, newName, copyFromCurrent = true) {
+    if (!settings || !newName) return false;
+    const cleanName = newName.trim();
+    if (!cleanName || cleanName.length > 40) return false;
+
+    const map = getProfilesMap(settings);
+    if (Object.prototype.hasOwnProperty.call(map, cleanName))
+        return false;
+
+    const currentWidgets = getWidgets(settings).filter(w => !w.isDesktopIcon);
+    map[cleanName] = copyFromCurrent ? JSON.parse(JSON.stringify(currentWidgets)) : [];
+    settings.set_string('widget-profiles', JSON.stringify(map));
+    return switchProfile(settings, cleanName);
+}
+
+export function deleteProfile(settings, profileName) {
+    if (!settings || !profileName || profileName === 'default') return false;
+    const map = getProfilesMap(settings);
+    if (!Object.prototype.hasOwnProperty.call(map, profileName))
+        return false;
+
+    const wasActive = getActiveProfile(settings) === profileName;
+    delete map[profileName];
+    settings.set_string('widget-profiles', JSON.stringify(map));
+
+    if (wasActive) {
+        switchProfile(settings, 'default');
+    }
+    return true;
+}
+
+export function renameProfile(settings, oldName, newName) {
+    if (!settings || !oldName || !newName || oldName === 'default')
+        return false;
+    const cleanNew = newName.trim();
+    if (!cleanNew || cleanNew.length > 40 || oldName === cleanNew)
+        return false;
+
+    const map = getProfilesMap(settings);
+    if (!Object.prototype.hasOwnProperty.call(map, oldName))
+        return false;
+    if (Object.prototype.hasOwnProperty.call(map, cleanNew))
+        return false;
+
+    map[cleanNew] = map[oldName];
+    delete map[oldName];
+    settings.set_string('widget-profiles', JSON.stringify(map));
+
+    if (getActiveProfile(settings) === oldName) {
+        settings.set_string('active-profile', cleanNew);
+    }
+    return true;
 }

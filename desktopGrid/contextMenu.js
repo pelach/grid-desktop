@@ -8,7 +8,7 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import * as BoxPointer from 'resource:///org/gnome/shell/ui/boxpointer.js';
 import { toggleWidgetResizeHandle } from './widgetEditUtils.js';
 import { onWidgetResized, onWidgetDeleted } from './dragDrop.js';
-import { COLUMNS_COUNT, ROWS_COUNT, getWidgets, supportsSizePresets, SIZE_PRESET_TIERS } from '../utils/widgetUtils.js';
+import { COLUMNS_COUNT, ROWS_COUNT, getWidgets, supportsSizePresets, SIZE_PRESET_TIERS, getProfileNames, getActiveProfile, switchProfile } from '../utils/widgetUtils.js';
 import { TAG_COLORS } from '../widgets/desktopIcon.js';
 import { syncDesktopIcons } from '../utils/desktopIcons.js';
 
@@ -798,6 +798,20 @@ export function openContextMenu(grid, event) {
     prefsItem.connect('activate', () => openPreferences(grid));
     menu.addMenuItem(prefsItem);
 
+    const profileNames = getProfileNames(grid.settings);
+    if (profileNames.length > 1) {
+        const activeProf = getActiveProfile(grid.settings);
+        const profileSubMenu = new PopupMenu.PopupSubMenuMenuItem(`Profile: ${activeProf}`);
+        for (const pName of profileNames) {
+            const pItem = new PopupMenu.PopupMenuItem(pName);
+            pItem.setOrnament(pName === activeProf ? PopupMenu.Ornament.DOT : PopupMenu.Ornament.NONE);
+            pItem.connect('activate', () => {
+                switchProfile(grid.settings, pName);
+            });
+            profileSubMenu.menu.addMenuItem(pItem);
+        }
+        menu.addMenuItem(profileSubMenu);
+    }
     const toggleLinesItem = new PopupMenu.PopupMenuItem('Toggle Grid Lines');
     toggleLinesItem.connect('activate', () => {
         const current = grid.settings.get_boolean('show-grid');
