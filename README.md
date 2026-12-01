@@ -9,6 +9,7 @@ A high-performance desktop widget ecosystem and icon manager for GNOME Shell, po
 - **Precision Alignment & Cleaner Drag-and-Drop**: Snap-to-grid placement with dynamic collision avoidance and interactive resizing across widget size tiers. Features a clean, color-coded drop placeholder without intrusive full-screen grid flashes. Optionally show the desktop while dragging widgets, then restore the previous window state when the drag ends.
 - **Rubberband (Lasso) Multi-Selection**: Drag a macOS-inspired selection rectangle (lasso) across the desktop canvas to select, reposition, or batch-manage multiple desktop icons and widgets at once. By default, 1x1 widgets are eligible; enable **Select Widgets of Any Size** in Appearance settings to include larger widgets. Group moves preserve relative spatial layout and are rejected atomically if they would overlap or exceed canvas boundaries.
 - **Pure Clutter Engine**: High-performance, lightweight rendering directly via Clutter without external CSS dependencies, built for GNOME 48, 49, 50, and 51.
+- **Switchable Layout Profiles & D-Bus Automation API**: Create, clone, rename, and switch between multiple widget layout presets (such as *Work*, *Home*, or *Focus*) from Preferences or the desktop right-click context menu while preserving your desktop icons. Exposes a session D-Bus interface (`org.gnome.Shell.Extensions.GridDesktop` at `/org/gnome/Shell/Extensions/GridDesktop`) with `SetProfile`, `GetActiveProfile`, `GetProfiles`, and `ProfileChanged` for external automation tools like [G-Flow](https://github.com/pelach/g-flow).
 - **macOS-Inspired Desktop Icon Manager & File Operations**:
   - Native desktop icons snapped cleanly to the 1x1 grid with customizable alignment (Left / Right) and layout flow (Vertical / Horizontal).
   - Proportional icon scaling and typography tied directly to the active grid cell size.
@@ -77,7 +78,7 @@ A high-performance desktop widget ecosystem and icon manager for GNOME Shell, po
 
 | Battery Status | Bluetooth Devices | Command Runner |
 | :---: | :---: | :---: |
-| ![Battery Status](assets/screenshot/battery_status.png) | ![Bluetooth Devices](assets/screenshot/bluetooth_devices.png) | ![Command Runner](/assets/screenshot/command_runner.png) |
+| ![Battery Status](assets/screenshot/battery_status.png) | ![Bluetooth Devices](assets/screenshot/bluetooth_devices.png) | ![Command Runner](assets/screenshot/command_runner.png) |
 
 
 - **Hardware Info**: Complete system and hardware overview displaying CPU model, GPU architecture, total RAM, motherboard, and OS distribution details.
@@ -130,7 +131,7 @@ A high-performance desktop widget ecosystem and icon manager for GNOME Shell, po
 | :---: | :---: | :---: |
 | ![Timer](assets/screenshot/timer.png) | ![Countdown](assets/screenshot/countdown.png) | ![Stopwatch](assets/screenshot/stopwatch.png) |
 
-| Calendar Tasks | Calendar Weather | Dual Cloack |
+| Calendar Tasks | Calendar Weather | Dual Clock |
 | :---: | :---: | :---: |
 | ![Calendar Tasks](assets/screenshot/calendar_task.png) | ![Calendar Weather](assets/screenshot/calendar_weather.png) | ![Dual Clock](assets/screenshot/dual_clock.png) |
 
@@ -140,7 +141,7 @@ A high-performance desktop widget ecosystem and icon manager for GNOME Shell, po
 - **Time Tracking Tools**: Standard countdown gauges, stopwatch counters, and BCD binary clock rendering.
 - **Calendar & Agenda (Tasks)**: Modern month grid paired with a daily agenda pane displaying current weather glance and daily name days / milestones.
 - **Calendar Weather & Day Split**: Split view featuring an expanded daily date, live weather telemetry, and full-month interactive schedule grid.
-- **Dual Clock**: Dual digital an analog clock for any slelcted global city.
+- **Dual Clock**: Dual digital an analog clock for any selected global city.
 ---
 
 #### Personal, Wellness & Tracking
@@ -170,9 +171,9 @@ A high-performance desktop widget ecosystem and icon manager for GNOME Shell, po
 - **Wellness & Habits**: Smart 8-hour hydration tracker (Watermind), daily streaks logger, and emotional mood trends.
 - **Activity & Feeds**: GitHub contribution heat map, active screen time analytics, daily historical milestones, news reader, and ambient decorative LavaLamp.
 - **Steam Recent**: View Steam recent games
-- **F1**: Follow the next Formula1 race weeknd with live countdown, session schedule, circurit map and driver standings.
+- **F1**: Follow the next Formula 1 race weekend with live countdown, session schedule, circuit map and driver standings.
 - **Media Reminder**: Track your series progress across DVD, Blu-ray, and streaming by season, disc, and episode.
-- **G-Flow**: Live-synced quick-run cards and list view for automation rules pinned from [G-Flow](https://github.com/pelach/g-flow) with custom card colors and icons.
+- **G-Flow**: Live-synced quick-run cards and list view for automation rules pinned from [G-Flow](https://github.com/pelach/g-flow) with custom card colors and icons, plus bidirectional layout profile switching over session D-Bus.
 
 ---
 
@@ -242,6 +243,13 @@ journalctl -f -o cat /usr/bin/gnome-shell | grep -E "grid-desktop|DesktopGrid"
 To recompile schemas locally during development:
 ```bash
 glib-compile-schemas schemas/
+```
+To switch or query layout profiles from the terminal or scripts via D-Bus:
+```bash
+gdbus call --session \
+  --dest org.gnome.Shell \
+  --object-path /org/gnome/Shell/Extensions/GridDesktop \
+  --method org.gnome.Shell.Extensions.GridDesktop.SetProfile "work"
 ```
 
 ---
