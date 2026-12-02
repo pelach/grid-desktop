@@ -44,6 +44,7 @@ export function createVinylTurntable(state, parentActor, params) {
     const vinylCoverActor = new St.Widget({
         style: 'border-radius: 999px; background-color: #1a1a1a;',
     });
+    
     state.vinylCoverActor = vinylCoverActor;
 
     const vinylTexture = new St.Icon({
@@ -79,12 +80,13 @@ export function createVinylTurntable(state, parentActor, params) {
 
     const startSpinning = () => {
         if (spinTimerId) return;
-        spinTimerId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 33, () => {
-            if (!discActor || isActorDestroyed(discActor)) {
+        // 15 FPS (66ms) bőven elég a lassú bakelitforgáshoz, és felezi a compositor terhelést
+        spinTimerId = GLib.timeout_add(GLib.PRIORITY_LOW, 66, () => {
+            if (!discActor || isActorDestroyed(discActor) || !discActor.is_mapped()) {
                 spinTimerId = null;
                 return GLib.SOURCE_REMOVE;
             }
-            discActor.rotation_angle_z = (discActor.rotation_angle_z + 2.0) % 360;
+            discActor.rotation_angle_z = (discActor.rotation_angle_z + 4.0) % 360;
             return GLib.SOURCE_CONTINUE;
         });
     };
@@ -97,6 +99,7 @@ export function createVinylTurntable(state, parentActor, params) {
     };
 
     state.stopSpinning = stopSpinning;
+    discActor.connect('destroy', stopSpinning);
     registerWidgetCleanup(state.container, stopSpinning);
 
     const calculateArmAngle = (progress) => {
