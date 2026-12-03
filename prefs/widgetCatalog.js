@@ -347,6 +347,13 @@ export const STORE_WIDGETS = Object.freeze({
         thumbnail: 'time/analog-clock.svg',
         fallbackIconName: 'preferences-system-time-symbolic',
     },
+    bezelClock: {
+        title: 'Bezel Clock',
+        description: 'Minimal digital clock with a perimeter seconds bezel.',
+        gridSize: '2x2',
+        thumbnail: 'time/bezel-clock.svg',
+        fallbackIconName: 'preferences-system-time-symbolic',
+    },
     worldClock: {
         title: 'World Clock',
         description: 'Multi-city digital clock displaying time across global timezones.',
@@ -538,7 +545,7 @@ export const STORE_WIDGETS = Object.freeze({
 export const STORE_CATEGORIES = Object.freeze({
     weather: ['weatherStandard', 'weatherMinimal', 'weatherForecast', 'weatherBars', 'sunScheduleWidget', 'weatherCards', 'moonWidget'],
     music: ['musicPlayer', 'musicPlayerWide', 'lyricsWidget', 'audioVisualizer','webRadio'],
-    time: ['timeAndDate', 'analogClock', 'worldClock', 'calendarWidget', 'calendarGrid', 'countdown', 'timer', 'stopwatch', 'worldAnalog', 'binary', 'calendarWeather', 'calendarEvents', 'timeDual', 'timerPreset'],
+    time: ['timeAndDate', 'analogClock', 'worldClock', 'calendarWidget', 'calendarGrid', 'countdown', 'timer', 'stopwatch', 'worldAnalog', 'binary', 'calendarWeather', 'calendarEvents', 'timeDual', 'timerPreset','bezelClock'],
     media: ['imageGif', 'imageSlideshow'],
     utilities: [
         'systemDashboard',
@@ -761,6 +768,8 @@ function getStoreWidgetKey(widget) {
             return 'mediaReminder';
         case 'gFlow':
             return 'gFlow';
+        case 'bezelClock':
+            return 'bezelClock';
         default:
             return null;
     }

@@ -65,7 +65,8 @@ import {
     createCalendarWeatherNode,
     createCalendarEventsNode,
     createCityDualTimeNode,
-    createTimerPresetNode
+    createTimerPresetNode,
+    createBezelClockNode,
 } from '../widgets/time/index.js';
 
 // Focus & Productivity
@@ -183,6 +184,7 @@ const WIDGET_CREATORS = {
     'f1': (data, w, h, x, y) => createF1HubNode(data, w, h, x, y),
     'mediaReminder': (data, w, h, x, y) => createMediaReminderNode(data, w, h, x, y),
     'gFlow': (data, w, h, x, y) => createGFlowNode(data, w, h, x, y),
+    'bezelClock': (data, w, h, x, y) => createBezelClockNode(data, w, h, x, y),
 };
 
 export function createWidgetNode(data, width, height, x, y) {

@@ -57,6 +57,7 @@ import {
     addCalendarWeatherWidget,
     addCalendarEventsWidget,
     addTimerPresetWidget,
+    addBezelClockWidget,
 
     // Personal
     addCalendarTasksWidget,
@@ -341,6 +342,7 @@ export function buildStorePage(window, settings, extensionPath) {
                 // Órák
                 def(STORE_WIDGETS[STORE_CATEGORIES.time[0]], () => addTimeWidget(settings, 2, 2, 'digital')),
                 def(STORE_WIDGETS.analogClock, () => addAnalogClockWidget(settings, 'basic', 2, 2)),
+                def(STORE_WIDGETS.bezelClock, () => addBezelClockWidget(settings)),
                 def(STORE_WIDGETS.worldClock, () => openAddWorldClockDialog(window, settings)),
                 def(STORE_WIDGETS.worldAnalog, () => openAddWorldAnalogDialog(window, settings)),
                 def(STORE_WIDGETS.binary, () => addBinaryWidget(settings)),

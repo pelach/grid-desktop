@@ -7,6 +7,7 @@ import { createCountdownNode } from './countdownWidget.js';
 import { createBinaryNode } from './binary.js';
 import { createCityDualTimeNode } from './timeCityDual.js';
 import { createTimerPresetNode } from './timerPreset.js';
+import { createBezelClockNode } from './bezelClock.js';
 
 export {
     createDigitalTimeNode,
@@ -17,7 +18,8 @@ export {
     createCountdownNode,
     createBinaryNode,
     createCityDualTimeNode,
-    createTimerPresetNode
+    createTimerPresetNode,
+    createBezelClockNode
 };
 
 export { createCalendarNode } from './calendar.js';
@@ -49,7 +51,6 @@ export function createTimeNode(widgetData, width, height, xPosition, yPosition) 
     if (widgetData.layout === 'binary') {
         return createBinaryNode(widgetData, width, height, xPosition, yPosition);
     }
-
     if (widgetData.layout === 'timerPreset') {
         return createTimerPresetNode(widgetData, width, height, xPosition, yPosition);
     }

@@ -435,3 +435,7 @@ export function addMediaReminderWidget(settings, width = 4, height = 4) {
 export function addGFlowWidget(settings, width = 4, height = 2) {
     addWidget(settings, { id: nextWidgetId(settings, 'gFlow'), type: 'gFlow' }, width, height);
 }
+
+export function addBezelClockWidget(settings, width = 2, height = 2) {
+    addWidget(settings, { id: nextWidgetId(settings, 'bezelClock'), type: 'bezelClock' }, width, height);
+}
