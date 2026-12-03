@@ -523,41 +523,54 @@ function openWithPortalChooser(uri) {
         if (!path)
             return;
 
-        // Fájlleíró (FD) átadása az xdg-desktop-portal OpenURI interfészének
-        const fd = GLib.open(path, 0, 0); // O_RDONLY = 0
-        if (fd < 0)
-            return;
+        const script = `
+            const { Gio, GLib } = imports.gi;
+            const loop = new GLib.MainLoop(null, false);
+            const file = Gio.File.new_for_path(ARGV[0]);
+            const stream = file.read(null);
+            const fdList = new Gio.UnixFDList();
+            fdList.append(stream.get_fd());
+            stream.close(null);
 
-        const fdList = Gio.UnixFDList.new_from_array([fd]);
-        GLib.close(fd); // A UnixFDList duplikálta a leírót, az eredeti zárható
-
-        Gio.DBus.session.call_with_unix_fd_list(
-            'org.freedesktop.portal.Desktop',
-            '/org/freedesktop/portal/desktop',
-            'org.freedesktop.portal.OpenURI',
-            'OpenFile',
-            new GLib.Variant('(sha{sv})', [
-                '', // parent_window
-                0,  // index a fdList-ben
-                {
-                    'ask': new GLib.Variant('b', true), // Kényszeríti az "Open With" dialógust
-                },
-            ]),
-            null,
-            Gio.DBusCallFlags.NONE,
-            -1,
-            fdList,
-            null,
-            (conn, res) => {
-                try {
-                    conn.call_with_unix_fd_list_finish(res);
-                } catch (e) {
-                    logError(e, 'Grid-desktop: OpenURI portal failed');
+            Gio.DBus.session.call_with_unix_fd_list(
+                'org.freedesktop.portal.Desktop',
+                '/org/freedesktop/portal/desktop',
+                'org.freedesktop.portal.OpenURI',
+                'OpenFile',
+                new GLib.Variant('(sha{sv})', ['', 0, { ask: new GLib.Variant('b', true) }]),
+                null,
+                Gio.DBusCallFlags.NONE,
+                -1,
+                fdList,
+                null,
+                (conn, res) => {
+                    try {
+                        conn.call_with_unix_fd_list_finish(res);
+                    } catch (e) {
+                        printerr(e + '\\n');
+                    } finally {
+                        loop.quit();
+                    }
                 }
-            }
+            );
+            loop.run();
+        `;
+
+        const proc = Gio.Subprocess.new(
+            ['gjs', '-c', script, path],
+            Gio.SubprocessFlags.STDERR_PIPE
         );
+        proc.communicate_utf8_async(null, null, (p, res) => {
+            try {
+                const [, , stderr] = p.communicate_utf8_finish(res);
+                if (stderr && stderr.trim())
+                    log(`Grid-desktop OpenWith stderr: ${stderr.trim()}`);
+            } catch (e) {
+                logError(e, 'Grid-desktop: Open With helper failed');
+            }
+        });
     } catch (e) {
-        logError(e, 'Grid-desktop: Failed to open portal chooser');
+        logError(e, 'Grid-desktop: Failed to launch Open With chooser');
     }
 }
 
