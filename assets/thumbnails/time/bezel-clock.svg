@@ -43,5 +43,5 @@
     <line x1="70" y1="18" x2="70" y2="27" stroke-width="1.6" opacity="0.2" />
     <line x1="85" y1="18" x2="85" y2="27" stroke-width="1.6" opacity="0.2" />
   </g>
-  <text x="100" y="114" fill="#ffffff" font-family="sans-serif" font-weight="800" font-size="40" text-anchor="middle">23 : 55</text>
+  <text x="100" y="114" fill="#ffffff" font-family="sans-serif" font-weight="800" font-size="35" text-anchor="middle">23 : 55</text>
 </svg>
