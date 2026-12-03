@@ -516,6 +516,50 @@ function showProperties(uri) {
     }
 }
 
+function openWithPortalChooser(uri) {
+    try {
+        const file = Gio.File.new_for_uri(uri);
+        const path = file.get_path();
+        if (!path)
+            return;
+
+        // Fájlleíró (FD) átadása az xdg-desktop-portal OpenURI interfészének
+        const fd = GLib.open(path, 0, 0); // O_RDONLY = 0
+        if (fd < 0)
+            return;
+
+        const fdList = Gio.UnixFDList.new_from_array([fd]);
+        GLib.close(fd); // A UnixFDList duplikálta a leírót, az eredeti zárható
+
+        Gio.DBus.session.call_with_unix_fd_list(
+            'org.freedesktop.portal.Desktop',
+            '/org/freedesktop/portal/desktop',
+            'org.freedesktop.portal.OpenURI',
+            'OpenFile',
+            new GLib.Variant('(sha{sv})', [
+                '', // parent_window
+                0,  // index a fdList-ben
+                {
+                    'ask': new GLib.Variant('b', true), // Kényszeríti az "Open With" dialógust
+                },
+            ]),
+            null,
+            Gio.DBusCallFlags.NONE,
+            -1,
+            fdList,
+            null,
+            (conn, res) => {
+                try {
+                    conn.call_with_unix_fd_list_finish(res);
+                } catch (e) {
+                    logError(e, 'Grid-desktop: OpenURI portal failed');
+                }
+            }
+        );
+    } catch (e) {
+        logError(e, 'Grid-desktop: Failed to open portal chooser');
+    }
+}
 
 function createNewFolderOnDesktop(grid) {
     const desktopDir = Gio.File.new_for_path(getDesktopPath());
@@ -562,9 +606,32 @@ function openDesktopIconContextMenu(grid, event, widgetData) {
     const isNormalItem = !widgetData.isSpecial && !isTrash && !isHome && !isMount;
 
     // 1. Open & Quick Look / Edit
-    const openItem = new PopupMenu.PopupMenuItem('Open');
+    let isDirectory = false;
+    if (isNormalItem && !isDesktopEntry && uri.startsWith('file://')) {
+        try {
+            const info = Gio.File.new_for_uri(uri).query_info('standard::type', Gio.FileQueryInfoFlags.NONE, null);
+            isDirectory = info.get_file_type() === Gio.FileType.DIRECTORY;
+        } catch (_) {}
+    }
+
+    let openLabel = 'Open';
+    if (isNormalItem && !isDesktopEntry && !isDirectory) {
+        try {
+            const defaultApp = Gio.File.new_for_uri(uri).query_default_handler(null);
+            if (defaultApp)
+                openLabel = `Open with ${defaultApp.get_display_name()}`;
+        } catch (_) {}
+    }
+
+    const openItem = new PopupMenu.PopupMenuItem(openLabel);
     openItem.connect('activate', () => launchFileUri(uri));
     menu.addMenuItem(openItem);
+
+    if (isNormalItem && !isDesktopEntry && !isDirectory) {
+        const openWithItem = new PopupMenu.PopupMenuItem('Open With…');
+        openWithItem.connect('activate', () => openWithPortalChooser(uri));
+        menu.addMenuItem(openWithItem);
+    }
 
     if (isDesktopEntry && isNormalItem) {
         const editItem = new PopupMenu.PopupMenuItem('Edit in Text Editor');
@@ -1070,13 +1137,19 @@ function pasteClipboardToDesktop() {
         const selection = display.get_selection();
         const mimetypes = selection.get_mimetypes(Meta.SelectionType.SELECTION_CLIPBOARD) || [];
 
-        // 1. Ha a fájlkezelő URI listát tett a vágólapra (Nautilus / Nemo / Dolphin)
+        // 1. GNOME / Nautilus formátum (tudja, hogy copy vagy cut volt-e)
+        if (mimetypes.includes('x-special/gnome-copied-files')) {
+            _transferGnomeCopiedFiles(selection);
+            return;
+        }
+
+        // 2. Általános URI lista más fájlkezelőkből / böngészőből
         if (mimetypes.includes('text/uri-list')) {
             _transferTextMimeAndProcess(selection, 'text/uri-list');
             return;
         }
 
-        // 2. Ha kép adat van a vágólapon (pl. böngészőből "Kép másolása" vagy screenshot)
+        // 3. Kép adat (screenshot / böngésző "Kép másolása")
         const imageMime = mimetypes.find(m => m.startsWith('image/'));
         if (imageMime) {
             if (mimetypes.includes('text/html')) {
@@ -1093,11 +1166,11 @@ function pasteClipboardToDesktop() {
     _handleTextClipboard();
 }
 
-function _transferTextMimeAndProcess(selection, mimeType) {
+function _transferGnomeCopiedFiles(selection) {
     const stream = Gio.MemoryOutputStream.new_resizable();
     selection.transfer_async(
         Meta.SelectionType.SELECTION_CLIPBOARD,
-        mimeType,
+        'x-special/gnome-copied-files',
         -1,
         stream,
         null,
@@ -1108,13 +1181,17 @@ function _transferTextMimeAndProcess(selection, mimeType) {
                 const bytes = stream.steal_as_bytes();
                 const text = new TextDecoder('utf-8').decode(bytes.get_data());
                 const lines = text.split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith('#'));
-                for (const line of lines) {
-                    if (line.startsWith('file://')) {
-                        copyLocalFileToDesktop(line);
-                    }
+
+                if (lines.length < 2) return;
+                const isMove = lines[0] === 'cut';
+                const fileUris = lines.slice(1).filter(u => u.startsWith('file://'));
+
+                if (fileUris.length > 0) {
+                    const desktopUri = Gio.File.new_for_path(getDesktopPath()).get_uri();
+                    transferFilesTo(fileUris, desktopUri, isMove);
                 }
             } catch (e) {
-                logError(e, 'Grid-desktop: Failed to read uri-list from clipboard');
+                logError(e, 'Grid-desktop: Failed to read gnome-copied-files');
             }
         }
     );
@@ -1232,22 +1309,38 @@ function saveTextToDesktop(text) {
 }
 
 function downloadImageToDesktop(url) {
-    const desktop = getDesktopPath();
-    const uriFile = Gio.File.new_for_uri(url);
-
-    let basename = uriFile.get_basename();
-    if (!basename || !basename.includes('.')) {
-        basename = `kep_${GLib.DateTime.new_now_local().format('%Y%m%d_%H%M%S')}.png`;
-    } else {
-        basename = basename.split('?')[0];
-    }
-
-    const targetFile = Gio.File.new_for_path(GLib.build_filenamev([desktop, basename]));
-
     try {
-        uriFile.copy(targetFile, Gio.FileCopyFlags.OVERWRITE, null, null);
+        const uriFile = Gio.File.new_for_uri(url);
+        let rawBasename = uriFile.get_basename() || '';
+        rawBasename = rawBasename.split('?')[0].split('#')[0];
+
+        let baseName = `kep_${GLib.DateTime.new_now_local().format('%Y%m%d_%H%M%S')}`;
+        let ext = 'png';
+
+        const dotIdx = rawBasename.lastIndexOf('.');
+        if (dotIdx > 0) {
+            baseName = rawBasename.substring(0, dotIdx);
+            ext = rawBasename.substring(dotIdx + 1).toLowerCase();
+        }
+
+        const targetFile = getUniqueDesktopPath(baseName, ext);
+
+        uriFile.copy_async(
+            targetFile,
+            Gio.FileCopyFlags.NONE,
+            GLib.PRIORITY_DEFAULT,
+            null, // Cancellable
+            null, // Progress callback
+            (source, res) => {
+                try {
+                    source.copy_finish(res);
+                } catch (e) {
+                    logError(e, `Grid-desktop: Async image download failed for ${url}`);
+                }
+            }
+        );
     } catch (e) {
-        logError(e, 'Grid-desktop: Download copy failed');
+        logError(e, 'Grid-desktop: Download init failed');
     }
 }
 
@@ -1332,18 +1425,23 @@ export function makeAliasOnDesktop(uris) {
     const desktopDir = Gio.File.new_for_path(getDesktopPath());
 
     for (const uri of uris) {
-        const srcFile = Gio.File.new_for_uri(uri);
-        const targetPath = srcFile.get_path();
-        if (!targetPath) continue; // Virtuális URI-ra (pl. smb://) nem készülhet POSIX symlink
+        try {
+            const srcFile = Gio.File.new_for_uri(uri);
+            const targetPath = srcFile.get_path();
+            if (!targetPath)
+                continue; // Virtuális URI-ra (pl. smb://) nem készülhet POSIX symlink
 
-        const basename = srcFile.get_basename();
-        const dotIdx = basename.lastIndexOf('.');
-        const aliasBase = dotIdx > 0
-            ? `${basename.substring(0, dotIdx)} alias${basename.substring(dotIdx)}`
-            : `${basename} alias`;
+            const basename = srcFile.get_basename();
+            const dotIdx = basename.lastIndexOf('.');
+            const aliasBase = dotIdx > 0
+                ? `${basename.substring(0, dotIdx)} alias${basename.substring(dotIdx)}`
+                : `${basename} alias`;
 
-        const linkFile = getUniqueDestinationFile(desktopDir, aliasBase);
-        linkFile.make_symbolic_link(targetPath, null);
+            const linkFile = getUniqueDestinationFile(desktopDir, aliasBase);
+            linkFile.make_symbolic_link(targetPath, null);
+        } catch (e) {
+            logError(e, `Grid-desktop: Failed to create alias for ${uri}`);
+        }
     }
 }
 
@@ -1379,10 +1477,15 @@ export async function compressFiles(uris) {
     compressor.start_async(null);
 }
 
-export function copyUrisToClipboard(uris) {
+export function copyUrisToClipboard(uris, isCut = false) {
     if (!uris || uris.length === 0) return;
-    // A Nautilus / fájlkezelők a sortöréssel elválasztott file:// URI-kat várják vágólapról
-    St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, uris.join('\n'));
+    // Záró sortörés TILOS, különben a Nautilus elutasítja!
+    const payload = [isCut ? 'cut' : 'copy', ...uris].join('\n');
+    St.Clipboard.get_default().set_content(
+        St.ClipboardType.CLIPBOARD,
+        'x-special/gnome-copied-files',
+        new TextEncoder().encode(payload)
+    );
 }
 
 export function shareViaEmail(uris) {

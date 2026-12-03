@@ -1,6 +1,7 @@
 import Gtk from 'gi://Gtk';
 import Adw from 'gi://Adw';
-
+import Gdk from 'gi://Gdk';
+import GdkPixbuf from 'gi://GdkPixbuf';
 // ── Widget Adders (kategóriák szerint rendezve) ─────────────────────────
 import {
     // Weather
@@ -103,77 +104,127 @@ import {
 import { STORE_CATEGORIES, STORE_WIDGETS } from './widgetCatalog.js';
 
 const THUMBNAIL_WIDTH = 120;
-const THUMBNAIL_HEIGHT = 80;
+const THUMBNAIL_HEIGHT = 76;
+const CARD_HEIGHT_PX = 236;
+const MAX_CARDS_PER_ROW = 3;
 
 function escapeMarkup(text) {
     return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
-function buildRowPrefix(extensionPath, thumbnail, fallbackIconName) {
-    const box = new Gtk.Box({
-        halign: Gtk.Align.CENTER,
-        valign: Gtk.Align.CENTER,
-        margin_end: 12,
-    });
-    // Kőkemény fix méret a konténernek:
-    box.set_size_request(THUMBNAIL_WIDTH, THUMBNAIL_HEIGHT);
+function buildCardPreview(extensionPath, thumbnail, fallbackIconName) {
+    const PREVIEW_H = 96;
 
-    if (thumbnail) {
-        // Gtk.Picture HELYETT Gtk.Image fix fájlbetöltéssel:
-        const img = Gtk.Image.new_from_file(`${extensionPath}/assets/thumbnails/${thumbnail}`);
-        img.set_pixel_size(THUMBNAIL_HEIGHT); // Fix méret, soha, semmilyen körülmények között nem tud megnőni!
-        img.set_halign(Gtk.Align.CENTER);
-        img.set_valign(Gtk.Align.CENTER);
-        box.append(img);
-    } else {
-        const icon = new Gtk.Image({
-            icon_name: fallbackIconName || 'application-x-executable-symbolic',
-            pixel_size: 40,
+    if (!thumbnail) {
+        const box = new Gtk.Box({
+            hexpand: true,
+            vexpand: false,
+            height_request: PREVIEW_H,
             halign: Gtk.Align.CENTER,
             valign: Gtk.Align.CENTER,
+            margin_top: 12,
+            margin_bottom: 4,
         });
-        box.append(icon);
+        box.append(new Gtk.Image({
+            icon_name: fallbackIconName || 'application-x-executable-symbolic',
+            pixel_size: 48,
+        }));
+        return box;
     }
 
-    return box;
+    const filePath = `${extensionPath}/assets/thumbnails/${thumbnail}`;
+    const area = new Gtk.DrawingArea({
+        hexpand: true,
+        vexpand: false,
+        height_request: PREVIEW_H,
+        margin_top: 12,
+        margin_bottom: 4,
+        margin_start: 12,
+        margin_end: 12,
+    });
+
+    let cachedPixbuf = null;
+    let cachedW = 0;
+    let cachedH = 0;
+
+    area.set_draw_func((_area, cr, width, height) => {
+        if (width <= 0 || height <= 0)
+            return;
+
+        if (!cachedPixbuf || cachedW !== width || cachedH !== height) {
+            cachedW = width;
+            cachedH = height;
+            // Közvetlenül a pontos célméretre raszterizálja az SVG-t!
+            cachedPixbuf = GdkPixbuf.Pixbuf.new_from_file_at_scale(filePath, width, height, true);
+        }
+
+        if (cachedPixbuf) {
+            const x = Math.round((width - cachedPixbuf.get_width()) / 2);
+            const y = Math.round((height - cachedPixbuf.get_height()) / 2);
+            Gdk.cairo_set_source_pixbuf(cr, cachedPixbuf, x, y);
+            cr.paint();
+        }
+    });
+
+    return area;
 }
 
-function createWidgetRow(extensionPath, entry, onAddClick) {
-    const row = new Adw.ActionRow({
+function createWidgetCard(extensionPath, entry, onAddClick) {
+    const card = new Gtk.Box({
+        orientation: Gtk.Orientation.VERTICAL,
+        spacing: 4,
+        hexpand: true,
+        vexpand: false,              // NE nyúljon meg függőlegesen!
+        valign: Gtk.Align.START,     // Mindig a tetejére igazodjon, fix magassággal!
+        height_request: CARD_HEIGHT_PX,
+        css_classes: ['card'],
+    });
+
+    card.append(buildCardPreview(extensionPath, entry.thumbnail, entry.fallbackIconName));
+
+    // Cím + leírás (ActionRow szépen kezeli a sortörést és a témaszíneket)
+    const infoRow = new Adw.ActionRow({
         title: escapeMarkup(entry.title),
         subtitle: escapeMarkup(entry.description || ''),
         subtitle_lines: 2,
+        hexpand: true,
+        vexpand: true,
+        margin_start: 6,
+        margin_end: 6,
+    });
+    card.append(infoRow);
+
+    // Alsó sor: balra a rácsméret (pl. 2x2), jobbra az Add gomb
+    const footer = new Gtk.Box({
+        orientation: Gtk.Orientation.HORIZONTAL,
+        spacing: 8,
+        margin_start: 12,
+        margin_end: 12,
+        margin_bottom: 10,
+        margin_top: 2,
     });
 
-    row._searchText = `${entry.title || ''} ${entry.description || ''}`.toLowerCase();
-
-    // 1. Prefix: Fix 84x44-es előnézet
-    row.add_prefix(buildRowPrefix(extensionPath, entry.thumbnail, entry.fallbackIconName));
-
-    // 2. Suffix: Rácsméret badge (pl. 4x4, 8x4)
     if (entry.gridSize) {
-        const sizeBadge = new Gtk.Label({
+        footer.append(new Gtk.Label({
             label: entry.gridSize,
             css_classes: ['dim-label', 'caption'],
+            halign: Gtk.Align.START,
             valign: Gtk.Align.CENTER,
-            margin_end: 8,
-        });
-        row.add_suffix(sizeBadge);
+        }));
     }
 
-    // 3. Suffix: Add gomb (pill NÉLKÜL, natív Adwaita stílusban, mint a Refresh és Save Changes!)
     const addButton = new Gtk.Button({
         label: 'Add',
-        css_classes: ['suggested-action'], // Nincs 'pill', pontosan illik az ablak többi gombjához!
-        valign: Gtk.Align.CENTER,
-        margin_end: 4,
+        css_classes: ['suggested-action'],
+        hexpand: true,
+        halign: Gtk.Align.END,
+        tooltip_text: `Add ${entry.title}`,
     });
     addButton.connect('clicked', onAddClick);
-    row.add_suffix(addButton);
+    footer.append(addButton);
 
-    row.set_activatable_widget(addButton);
-
-    return row;
+    card.append(footer);
+    return card;
 }
 
 export function buildStorePage(window, settings, extensionPath) {
@@ -206,7 +257,11 @@ export function buildStorePage(window, settings, extensionPath) {
     });
     searchGroup.add(noResultsLabel);
 
-    const def = (entry, onAdd) => createWidgetRow(extensionPath, entry, onAdd);
+    const def = (entry, onAdd) => ({
+        entry,
+        onAdd,
+        searchText: `${entry.title || ''} ${entry.description || ''}`.toLowerCase(),
+    });
 
     // ── Kategóriák ────────────────────────────────────────────────────
     const categoryConfigs = [
@@ -327,37 +382,109 @@ export function buildStorePage(window, settings, extensionPath) {
         }
     ];
 
-    const categoryGroups = [];
-
-    categoryConfigs.forEach(cat => {
-        const group = new Adw.PreferencesGroup({ title: escapeMarkup(cat.title) });
-        cat.items.forEach(row => {
-            group.add(row);
-        });
-        page.add(group);
-        categoryGroups.push({ group, items: cat.items });
+    let activeCategory = null;
+    const filterChips = [];
+    const filterRow = new Adw.WrapBox({
+        child_spacing: 6,
+        line_spacing: 6,
+        margin_bottom: 4,
     });
 
-    // ── Keresési eseménykezelő ───────────────────────────────────────
-    searchEntry.connect('search-changed', (entry) => {
-        const query = entry.get_text().trim().toLowerCase();
+    const addFilterChip = (label, categoryTitle) => {
+        const chip = new Gtk.ToggleButton({
+            label,
+            css_classes: ['pill'],
+            valign: Gtk.Align.CENTER,
+        });
+        chip.connect('toggled', () => {
+            if (chip.get_active()) {
+                for (const other of filterChips) {
+                    if (other !== chip)
+                        other.set_active(false);
+                }
+                activeCategory = categoryTitle;
+                applyFilters();
+            } else if (!filterChips.some(other => other.get_active())) {
+                chip.set_active(true);
+            }
+        });
+        filterChips.push(chip);
+        filterRow.append(chip);
+    };
+
+    addFilterChip('All', null);
+    for (const cat of categoryConfigs)
+        addFilterChip(cat.title, cat.title);
+    searchGroup.add(filterRow);
+
+    // ── Kategória csoportok 3 oszlopos Gtk.Grid-del ──────────────────
+    const categoryGroups = categoryConfigs.map(cat => {
+        const group = new Adw.PreferencesGroup({ title: escapeMarkup(cat.title) });
+        const grid = new Gtk.Grid({
+            column_homogeneous: true,
+            row_homogeneous: true,
+            column_spacing: 10,
+            row_spacing: 10,
+            margin_top: 8,
+            margin_bottom: 12,
+            hexpand: true,
+            vexpand: false,
+            valign: Gtk.Align.START,
+        });
+        group.add(grid);
+        page.add(group);
+        return { title: cat.title, group, grid, items: cat.items };
+    });
+
+    // ── Szűrés és rács újratöltés ────────────────────────────────────
+    function applyFilters() {
+        const query = searchEntry.get_text().trim().toLowerCase();
         let totalVisible = 0;
 
-        categoryGroups.forEach(({ group, items }) => {
-            let visibleInGroup = 0;
+        for (const cat of categoryGroups) {
+            // Régi kártyák eltávolítása a rácsból
+            let child = cat.grid.get_first_child();
+            while (child) {
+                const next = child.get_next_sibling();
+                cat.grid.remove(child);
+                child = next;
+            }
 
-            items.forEach(row => {
-                const matches = query.length < 2 || (row._searchText && row._searchText.includes(query));
-                row.set_visible(matches);
-                if (matches) visibleInGroup++;
+            if (activeCategory && cat.title !== activeCategory) {
+                cat.group.set_visible(false);
+                continue;
+            }
+
+            const matched = cat.items.filter(item =>
+                query.length < 2 || item.searchText.includes(query)
+            );
+
+            matched.forEach((item, index) => {
+                const card = createWidgetCard(extensionPath, item.entry, item.onAdd);
+                cat.grid.attach(
+                    card,
+                    index % MAX_CARDS_PER_ROW,
+                    Math.floor(index / MAX_CARDS_PER_ROW),
+                    1,
+                    1
+                );
             });
 
-            group.set_visible(visibleInGroup > 0);
-            totalVisible += visibleInGroup;
-        });
+            // Ha 1 vagy 2 kártya van, láthatatlan helykitöltőkkel tartjuk meg a 3 oszlopos arányt
+            for (let i = matched.length; i < MAX_CARDS_PER_ROW; i++) {
+                cat.grid.attach(new Gtk.Box({ hexpand: true }), i, 0, 1, 1);
+            }
 
-        noResultsLabel.set_visible(query.length >= 2 && totalVisible === 0);
-    });
+            cat.group.set_visible(matched.length > 0);
+            totalVisible += matched.length;
+        }
+
+        noResultsLabel.set_visible(totalVisible === 0);
+    }
+
+    searchEntry.connect('search-changed', () => applyFilters());
+    filterChips[0].set_active(true);
+    applyFilters();
 
     return page;
 }
