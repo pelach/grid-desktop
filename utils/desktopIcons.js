@@ -5,6 +5,7 @@ import { getMountedDeviceIcons } from './mountedDeviceIcons.js';
 import { getNetworkLocationIcons } from './networkLocationIcons.js';
 import { getTargetMonitor, getPanelHeight } from '../desktopGrid/helpers.js';
 import { DesktopGrid } from '../desktopGrid/index.js';
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 const TAG_KEYS = ['Red', 'Orange', 'Yellow', 'Green', 'Blue', 'Purple', 'Gray'];
 
@@ -118,7 +119,9 @@ export function syncDesktopIcons(settings, forceOrganize = false) {
         : globalMonitorSetting;
 
     let cols, rows;
-    const primaryIdx = global.display ? global.display.get_primary_monitor() : 0;
+    const monitors = Main.layoutManager?.monitors || [];
+    const rawPrimary = Main.layoutManager?.primaryIndex ?? 0;
+    const primaryIdx = (rawPrimary >= 0 && rawPrimary < monitors.length) ? rawPrimary : 0;
     const grids = DesktopGrid._activeInstances ? [...DesktopGrid._activeInstances] : [];
     const activeGrid = grids.find(g => g.targetMonitorIndex === primaryIdx || g.targetMonitorIndex === null) || grids[0];
 

@@ -66,9 +66,11 @@ export default class GridgetsExtension extends Extension {
                 GLib.Source.remove(this._monitorsChangedTimeoutId);
                 this._monitorsChangedTimeoutId = 0;
             }
-            this._monitorsChangedTimeoutId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 400, () => {
+            this._monitorsChangedTimeoutId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 800, () => {
                 this._monitorsChangedTimeoutId = 0;
-                this._rebuildGrids();
+                if (this._settings) {
+                    this._rebuildGrids();
+                }
                 return GLib.SOURCE_REMOVE;
             });
         });
@@ -118,11 +120,11 @@ export default class GridgetsExtension extends Extension {
             if (this._volumeDebounceId > 0) {
                 GLib.source_remove(this._volumeDebounceId);
             }
-            // 200ms debounce: elkerüli a dupla újraépítést, ha egyszerre több szignál érkezik
-            this._volumeDebounceId = GLib.timeout_add(GLib.PRIORITY_DEFAULT_IDLE, 200, () => {
+            this._volumeDebounceId = GLib.timeout_add(GLib.PRIORITY_DEFAULT_IDLE, 300, () => {
                 this._volumeDebounceId = 0;
-                syncDesktopIcons(this._settings, false);
-                this._rebuildGrids();
+                if (this._settings) {
+                    syncDesktopIcons(this._settings, false);
+                }
                 return GLib.SOURCE_REMOVE;
             });
         };
@@ -186,7 +188,7 @@ export default class GridgetsExtension extends Extension {
                 this._netDebounceId = 0;
                 const netTypes = ['weather', 'currency-tracker', 'cryptoWidget', 'rss-headlines', 'rss-feed', 'github', 'f1', 'mailGoa'];
                 this._desktopGrids.forEach(grid => {
-                    for (const [id, node] of grid.widgetNodes) {
+                    for (const [id, node] of [...grid.widgetNodes]) {
                         if (netTypes.includes(node?.widgetData?.type))
                             grid.refreshWidget(id);
                     }
@@ -303,30 +305,33 @@ export default class GridgetsExtension extends Extension {
     }
 
     _createAndShowGrids() {
-        if (this._desktopGrids.length > 0)
+        if (this._desktopGrids.length > 0 || !this._settings)
             return;
 
         const settings = this._settings;
         const monitorMode = settings.get_string('global-monitor') || 'primary';
-        const nMonitors = global.display.get_n_monitors();
+        const monitors = Main.layoutManager.monitors;
+        const nMonitors = monitors ? monitors.length : 0;
 
         if (nMonitors === 0) {
             this._spawnGrid(null);
             return;
         }
 
+        const safePrimary = (Main.layoutManager.primaryIndex >= 0 && Main.layoutManager.primaryIndex < nMonitors)
+            ? Main.layoutManager.primaryIndex
+            : 0;
+
         if (monitorMode === 'each' && nMonitors > 1) {
             for (let i = 0; i < nMonitors; i++)
                 this._spawnGrid(i);
         } else if (monitorMode === 'primary') {
-            const prim = global.display.get_primary_monitor();
-            this._spawnGrid(prim);
+            this._spawnGrid(safePrimary);
         } else if (monitorMode === 'all') {
             this._spawnGrid(null);
         } else {
             const targetIdx = parseInt(monitorMode, 10);
-            const primaryIdx = global.display.get_primary_monitor();
-            const validIdx = (!isNaN(targetIdx) && targetIdx >= 0 && targetIdx < nMonitors) ? targetIdx : primaryIdx;
+            const validIdx = (!isNaN(targetIdx) && targetIdx >= 0 && targetIdx < nMonitors) ? targetIdx : safePrimary;
             this._spawnGrid(validIdx);
         }
     }

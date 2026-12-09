@@ -556,7 +556,9 @@ export const DesktopGrid = GObject.registerClass(
             const panelHeight = getPanelHeight();
 
             if (target) {
-                const primaryIdx = global.display.get_primary_monitor();
+                const nMonitors = Main.layoutManager.monitors.length;
+                const rawPrimary = Main.layoutManager.primaryIndex;
+                const primaryIdx = (rawPrimary >= 0 && rawPrimary < nMonitors) ? rawPrimary : 0;
                 const topOffset = (target.index === primaryIdx) ? panelHeight : 0;
                 this.set_position(target.geom.x, target.geom.y + topOffset);
                 this.set_size(target.geom.width, target.geom.height - topOffset);
@@ -584,12 +586,18 @@ export const DesktopGrid = GObject.registerClass(
             node.set_position(posX, posY);
         }
 
-        _resolveGridLayout() {
+       _resolveGridLayout() {
             const target = getTargetMonitor(this.targetMonitorIndex, this.settings);
             const panelHeight = getPanelHeight();
 
+            const nMonitors = Main.layoutManager.monitors.length;
+            const rawPrimary = Main.layoutManager.primaryIndex;
+            const primaryIdx = (rawPrimary >= 0 && rawPrimary < nMonitors) ? rawPrimary : 0;
+
             let currentW = target ? target.geom.width : (global.stage.width || DEFAULT_STAGE_WIDTH);
-            let currentH = target ? (target.geom.height - ((target.index === global.display.get_primary_monitor()) ? panelHeight : 0)) : ((global.stage.height || DEFAULT_STAGE_HEIGHT) - panelHeight);
+            let currentH = target
+                ? (target.geom.height - ((target.index === primaryIdx) ? panelHeight : 0))
+                : ((global.stage.height || DEFAULT_STAGE_HEIGHT) - panelHeight);
 
             if (Number.isFinite(this.width) && this.width > 100) currentW = this.width;
             if (Number.isFinite(this.height) && this.height > 100) currentH = this.height;
@@ -680,7 +688,9 @@ export const DesktopGrid = GObject.registerClass(
                 settings: this.settings,
             });
 
+            console.log(`[grid-desktop] Creating widget: ${widgetData.id} (${widgetData.type}) ${widgetWidth}x${widgetHeight}`);
             const node = createWidgetNode(resolvedData, widgetWidth, widgetHeight, posX, posY);
+            console.log(`[grid-desktop] Created widget OK: ${widgetData.id}`);
             if (node) {
                 watchActorLifecycle(node);
                 node.widgetData = widgetData;
@@ -808,53 +818,81 @@ export const DesktopGrid = GObject.registerClass(
         }
 
         _applyWidgetChanges() {
-            this._clearWidgetSelection();
-            this._lastAppliedWidgetsJson = this.settings.get_string('widgets');
+            if (this._isRebuilding)
+                return;
 
-            const previousCellTotalWidth = this.cellTotalWidth;
-            const previousCellTotalHeight = this.cellTotalHeight;
-
-            const { widgets, activeWidgets } = this._resolveActiveWidgets();
-
-            const layout = this._resolveGridLayout();
-            if (layout.cellTotalWidth !== previousCellTotalWidth || layout.cellTotalHeight !== previousCellTotalHeight) {
-                this._rebuildGrid();
+            const now = Date.now();
+            if (!this._applyTimestamps) this._applyTimestamps = [];
+            this._applyTimestamps = this._applyTimestamps.filter(t => now - t < 1000);
+            this._applyTimestamps.push(now);
+            if (this._applyTimestamps.length > 5) {
+                //console.error('[grid-desktop] LOOP DETECTED in _applyWidgetChanges:\n' + new Error().stack);
                 return;
             }
 
-            this._applyGridLayout(layout);
+            this._isRebuilding = true;
+            try {
+                this._clearWidgetSelection();
+                this._lastAppliedWidgetsJson = this.settings.get_string('widgets');
 
-            const globalSettings = readGlobalSettings(this.settings, this.interfaceSettings);
-            const createNode = this._createNodeFactory(layout, globalSettings);
+                const previousCellTotalWidth = this.cellTotalWidth;
+                const previousCellTotalHeight = this.cellTotalHeight;
 
-            const { sortedWidgets, modified } = this._layoutWidgetsOnGrid(activeWidgets, layout.gridCols, layout.gridRows, layout.cellSize, layout.cellTotalWidth, layout.cellTotalHeight);
+                const { widgets, activeWidgets } = this._resolveActiveWidgets();
 
-            sortedWidgets.forEach(widgetData => {
-                if (this.widgetNodes.has(widgetData.id) && this._nodeConfigs.get(widgetData.id) === JSON.stringify(widgetData)) {
-                    return; 
+                const layout = this._resolveGridLayout();
+                if (layout.cellTotalWidth !== previousCellTotalWidth || layout.cellTotalHeight !== previousCellTotalHeight) {
+                    this._isRebuilding = false;
+                    this._rebuildGrid();
+                    return;
                 }
-                const existingNode = this.widgetNodes.get(widgetData.id);
-                if (existingNode) {
-                    existingNode.destroy();
-                    this.widgetNodes.delete(widgetData.id);
-                    this._nodeConfigs.delete(widgetData.id);
-                }
-                createNode(widgetData);
-            });
 
-            for (const [widgetId, node] of [...this.widgetNodes]) {
-                if (!sortedWidgets.some(widgetData => widgetData.id === widgetId)) {
-                    node.destroy();
-                    this.widgetNodes.delete(widgetId);
-                    this._nodeConfigs.delete(widgetId);
-                }
-            }
+                this._applyGridLayout(layout);
 
-            if (modified) {
-                this._saveLocalWidgets(widgets);
+                const globalSettings = readGlobalSettings(this.settings, this.interfaceSettings);
+                const createNode = this._createNodeFactory(layout, globalSettings);
+
+                const { sortedWidgets, modified } = this._layoutWidgetsOnGrid(activeWidgets, layout.gridCols, layout.gridRows, layout.cellSize, layout.cellTotalWidth, layout.cellTotalHeight);
+
+                sortedWidgets.forEach(widgetData => {
+                    if (this.widgetNodes.has(widgetData.id) && this._nodeConfigs.get(widgetData.id) === JSON.stringify(widgetData)) {
+                        return; 
+                    }
+                    const existingNode = this.widgetNodes.get(widgetData.id);
+                    if (existingNode) {
+                        existingNode.destroy();
+                        this.widgetNodes.delete(widgetData.id);
+                        this._nodeConfigs.delete(widgetData.id);
+                    }
+                    createNode(widgetData);
+                });
+
+                for (const [widgetId, node] of [...this.widgetNodes]) {
+                    if (!sortedWidgets.some(widgetData => widgetData.id === widgetId)) {
+                        node.destroy();
+                        this.widgetNodes.delete(widgetData.id);
+                        this._nodeConfigs.delete(widgetData.id);
+                    }
+                }
+
+                if (modified) {
+                    this._saveLocalWidgets(widgets);
+                }
+            } finally {
+                this._isRebuilding = false;
             }
         }
+        
         _rebuildGrid() {
+            const now = Date.now();
+            if (!this._rebuildTimestamps) this._rebuildTimestamps = [];
+            this._rebuildTimestamps = this._rebuildTimestamps.filter(t => now - t < 1000);
+            this._rebuildTimestamps.push(now);
+            if (this._rebuildTimestamps.length > 5) {
+                //console.error('[grid-desktop] LOOP DETECTED in _rebuildGrid! Stack:\n' + new Error().stack);
+                return;
+            }
+
             this._clearWidgetSelection();
             this._lastAppliedWidgetsJson = this.settings.get_string('widgets');
 
@@ -945,7 +983,6 @@ export const DesktopGrid = GObject.registerClass(
         }
 
         destroy() {
-            stopMonitor();
             if (this._contextMenuCloseIdleId) {
                 GLib.Source.remove(this._contextMenuCloseIdleId);
                 this._contextMenuCloseIdleId = null;
@@ -953,6 +990,11 @@ export const DesktopGrid = GObject.registerClass(
 
             if (DesktopGrid._activeInstances) {
                 DesktopGrid._activeInstances.delete(this);
+                if (DesktopGrid._activeInstances.size === 0) {
+                    stopMonitor();
+                }
+            } else {
+                stopMonitor();
             }
 
             if (this.signalIds && this.settings) {

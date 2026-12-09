@@ -900,11 +900,16 @@ export function addWidget(settings, widgetData, defaultWidth, defaultHeight) {
     let screenHeight = 1080;
     try {
         if (typeof global !== 'undefined' && global.display) {
-            const primaryMonIdx = global.display.get_primary_monitor();
-            const geom = global.display.get_monitor_geometry(primaryMonIdx);
-            if (geom && geom.width > 0 && geom.height > 0) {
-                screenWidth = geom.width;
-                screenHeight = geom.height - 32;
+            const monitors = global.display.get_monitors();
+            const nMonitors = monitors ? monitors.get_n_items() : 0;
+            if (nMonitors > 0) {
+                const rawPrimary = global.display.get_primary_monitor();
+                const primaryMonIdx = (rawPrimary >= 0 && rawPrimary < nMonitors) ? rawPrimary : 0;
+                const geom = global.display.get_monitor_geometry(primaryMonIdx);
+                if (geom && geom.width > 0 && geom.height > 0) {
+                    screenWidth = geom.width;
+                    screenHeight = geom.height - 32;
+                }
             }
         }
     } catch (e) {}
