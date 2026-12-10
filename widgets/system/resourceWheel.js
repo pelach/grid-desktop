@@ -24,6 +24,47 @@ const RINGS = [
     { key: 'cpu',  label: 'CPU',  rRatio: 0.43, color: '#90caf9', rgb: [0.56, 0.79, 0.98] },
 ];
 
+const PREFERRED_TYPES = ['x86_pkg_temp', 'k10temp', 'cpu_thermal', 'acpitz'];
+
+function resolveThermalTempPath() {
+    const dir = Gio.File.new_for_path('/sys/class/thermal');
+    if (!dir.query_exists(null)) return null;
+
+    const enumerator = dir.enumerate_children(
+        'standard::name',
+        Gio.FileQueryInfoFlags.NONE,
+        null
+    );
+
+    const zones = [];
+    let info;
+    while ((info = enumerator.next_file(null)) !== null) {
+        const name = info.get_name();
+        if (!name.startsWith('thermal_zone')) continue;
+
+        const basePath = `/sys/class/thermal/${name}`;
+        const typeFile = Gio.File.new_for_path(`${basePath}/type`);
+        const tempFile = Gio.File.new_for_path(`${basePath}/temp`);
+
+        if (!typeFile.query_exists(null) || !tempFile.query_exists(null)) continue;
+
+        try {
+            const [, rawType] = typeFile.load_contents(null);
+            const type = new TextDecoder().decode(rawType).trim();
+            zones.push({ type, tempPath: `${basePath}/temp` });
+        } catch (_) {}
+    }
+
+    enumerator.close(null);
+
+    for (const targetType of PREFERRED_TYPES) {
+        const match = zones.find(z => z.type === targetType);
+        if (match) return match.tempPath;
+    }
+
+    return zones[0]?.tempPath ?? null;
+}
+
 export function createResourceWheelNode(config, width, height, xPosition, yPosition) {
     const fontFamily = resolveExplicitFontFamily(config);
     const fontCss = fontFamily ? `font-family: ${fontFamily}; ` : '';
@@ -190,7 +231,9 @@ export function createResourceWheelNode(config, width, height, xPosition, yPosit
         } catch (_) {}
 
         try {
-            const tempFile = Gio.File.new_for_path('/sys/class/thermal/thermal_zone0/temp');
+
+            const sensorPath = resolveThermalTempPath()
+            const tempFile = Gio.File.new_for_path(sensorPath);
             tempFile.load_contents_async(null, (f, res) => {
                 try {
                     const [, contents] = f.load_contents_finish(res);
