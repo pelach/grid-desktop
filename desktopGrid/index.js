@@ -688,9 +688,9 @@ export const DesktopGrid = GObject.registerClass(
                 settings: this.settings,
             });
 
-            console.log(`[grid-desktop] Creating widget: ${widgetData.id} (${widgetData.type}) ${widgetWidth}x${widgetHeight}`);
+            //console.log(`[grid-desktop] Creating widget: ${widgetData.id} (${widgetData.type}) ${widgetWidth}x${widgetHeight}`);
             const node = createWidgetNode(resolvedData, widgetWidth, widgetHeight, posX, posY);
-            console.log(`[grid-desktop] Created widget OK: ${widgetData.id}`);
+            //console.log(`[grid-desktop] Created widget OK: ${widgetData.id}`);
             if (node) {
                 watchActorLifecycle(node);
                 node.widgetData = widgetData;
