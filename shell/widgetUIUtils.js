@@ -73,6 +73,10 @@ export const WidgetActor = GObject.registerClass(
         }
 
         destroy() {
+            if (this._isDisposing)
+                return;
+            this._isDisposing = true;
+
             this.reactive = false;
             
             if (this._cleanupCallbacks) {

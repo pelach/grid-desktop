@@ -860,18 +860,22 @@ export const DesktopGrid = GObject.registerClass(
                     }
                     const existingNode = this.widgetNodes.get(widgetData.id);
                     if (existingNode) {
-                        existingNode.destroy();
                         this.widgetNodes.delete(widgetData.id);
                         this._nodeConfigs.delete(widgetData.id);
+                        if (!existingNode.is_finalized?.()) {
+                            existingNode.destroy();
+                        }
                     }
                     createNode(widgetData);
                 });
 
                 for (const [widgetId, node] of [...this.widgetNodes]) {
-                    if (!sortedWidgets.some(widgetData => widgetData.id === widgetId)) {
-                        node.destroy();
-                        this.widgetNodes.delete(widgetData.id);
-                        this._nodeConfigs.delete(widgetData.id);
+                    if (!sortedWidgets.some(w => w.id === widgetId)) {
+                        this.widgetNodes.delete(widgetId);
+                        this._nodeConfigs.delete(widgetId);
+                        if (node && !node.is_finalized?.()) {
+                            node.destroy();
+                        }
                     }
                 }
 
