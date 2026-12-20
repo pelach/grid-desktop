@@ -849,8 +849,8 @@ export function createNotesNode(config, width, height, xPosition, yPosition) {
         scale = newScale;
 
         const pad = Math.max(8, Math.round(10 * scale));
-        const iconSize = Math.round(14 * scale);
-        const titleFontSize = Math.max(10, Math.round(12 * scale));
+        const iconSize = Math.round(16 * scale);
+        const titleFontSize = Math.max(11, Math.round(13 * scale));
         const effectiveContentSize = Math.max(10, Math.round(userFontSize * scale));
 
         contentBox.style = `padding: ${pad}px;`;
