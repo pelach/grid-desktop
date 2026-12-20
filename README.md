@@ -107,8 +107,9 @@ A high-performance desktop widget ecosystem and icon manager for GNOME Shell, po
 
 - **Folder Preview**: Interactive desktop directory viewer for quick desktop file browsing and direct launching.
 - **Pomodoro Timer & Focus**: Circular countdown tracker and compact horizontal focus modes with cycle completion stats.
-- **Tasks & Quick Notes**: Inline markdown sticky scratchpads and to-do lists with checkbox completion.
+- **Tasks & Quick Notes**: Inline markdown sticky scratchpads and to-do lists with checkbox completion and Google Tasks sync (via GNOME Online Accounts).
 - **Clipboard History, Mail & App Launcher**: Fast clipboard snippet reuse, unread email counter across GNOME Online Accounts, and a compact application launcher dock.
+- **Translator**: Compact, zero-dependency translation widget with auto-detect, quick language switching, debounced translation, and one-click clipboard copy.
 
 ---
 
