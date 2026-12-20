@@ -122,7 +122,7 @@ export class GoogleTasksProvider {
         try {
             const url = `${TASKS_API_BASE}/users/@me/lists?maxResults=50`;
             const data = await sendJsonRequest(this._session, 'GET', url, token);
-            console.log(`[TodoGOA] Sikeres lekérés, listák száma: ${data?.items?.length ?? 0}`);
+            //console.log(`[TodoGOA] Sikeres lekérés, listák száma: ${data?.items?.length ?? 0}`);
             if (!data || !Array.isArray(data.items)) return [];
 
             return data.items.map(list => ({
