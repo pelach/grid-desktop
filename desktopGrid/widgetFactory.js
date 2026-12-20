@@ -79,6 +79,7 @@ import {
     createPomodoroNode,
     createTodoNode,
     createCalculatorNode,
+    createTranslatorNode,
 } from '../widgets/productivity/index.js';
 
 // Personal
@@ -185,6 +186,7 @@ const WIDGET_CREATORS = {
     'mediaReminder': (data, w, h, x, y) => createMediaReminderNode(data, w, h, x, y),
     'gFlow': (data, w, h, x, y) => createGFlowNode(data, w, h, x, y),
     'bezelClock': (data, w, h, x, y) => createBezelClockNode(data, w, h, x, y),
+    'translator': (data, w, h, x, y) => createTranslatorNode(data, w, h, x, y),
 };
 
 export function createWidgetNode(data, width, height, x, y) {

@@ -6,3 +6,4 @@ export { createPomodoroNode } from './pomodoro.js';
 export { createPomodoroFocusNode } from './pomodoroFocus.js';
 export { createTodoNode } from './todo.js';
 export { createCalculatorNode } from './calculator.js';
+export { createTranslatorNode } from './translator.js';

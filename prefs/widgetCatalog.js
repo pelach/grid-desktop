@@ -332,6 +332,13 @@ export const STORE_WIDGETS = Object.freeze({
         thumbnail: 'personal/gFlow.svg',
         fallbackIconName: 'media-playlist-repeat-symbolic',
     },
+    translator: {
+        title: 'Translator',
+        description: 'Quick text translator powered by Google Translate with language switcher and auto-detect.',
+        gridSize: '4x2',
+        thumbnail: 'personal/translator.svg',
+        fallbackIconName: 'preferences-desktop-locale-symbolic',
+    },
     // ── Time & Calendar ────────────────────────────────────────────────
     timeAndDate: {
         title: 'Time & Date',
@@ -592,7 +599,8 @@ export const STORE_CATEGORIES = Object.freeze({
         'calculator',
         'f1',
         'mediaReminder',
-        'gFlow'
+        'gFlow',
+        'translator'
 
     ],
 });
@@ -770,6 +778,8 @@ function getStoreWidgetKey(widget) {
             return 'gFlow';
         case 'bezelClock':
             return 'bezelClock';
+        case 'translator':
+            return 'translator';
         default:
             return null;
     }

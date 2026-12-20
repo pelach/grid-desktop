@@ -45,6 +45,7 @@ import {
     addPomodoroWidget,
     addTodoWidget,
     addCalculatorWidget,
+    addTranslatorWidget,
 
     // Time & Calendar
     addAnalogClockWidget,
@@ -334,6 +335,7 @@ export function buildStorePage(window, settings, extensionPath) {
                 def(STORE_WIDGETS.appLauncher, () => openAddAppLauncherDialog(window, settings)),
                 def(STORE_WIDGETS.mailGoa, () => addMailGoaWidget(settings)),
                 def(STORE_WIDGETS.calculator, () => addCalculatorWidget(settings)),
+                def(STORE_WIDGETS.translator, () => addTranslatorWidget(settings)),
             ]
         },
         {

@@ -124,7 +124,7 @@ export function createCurrencyTrackerNode(config, width, height, xPosition, yPos
         scale = newScale;
 
         const pad = Math.max(8, Math.round(10 * scale));
-        const titleFontSize = Math.max(12, Math.round(14 * scale));
+        const titleFontSize = Math.max(11, Math.round(13 * scale));
         // 26 helyett 34px-es bázisméret a domináns árfolyamkijelzéshez:
         const rateFontSize = Math.max(22, Math.round(34 * scale));
         const pillFontSize = Math.max(10, Math.round(12 * scale));

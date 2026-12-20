@@ -439,3 +439,7 @@ export function addGFlowWidget(settings, width = 4, height = 2) {
 export function addBezelClockWidget(settings, width = 2, height = 2) {
     addWidget(settings, { id: nextWidgetId(settings, 'bezelClock'), type: 'bezelClock' }, width, height);
 }
+
+export function addTranslatorWidget(settings, width = 4, height = 2) {
+    addWidget(settings, { id: nextWidgetId(settings, 'translator'), type: 'translator' }, width, height);
+}
