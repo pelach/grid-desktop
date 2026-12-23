@@ -24,6 +24,7 @@ const COINS = [
     { id: 'bitcoin', symbol: 'BTC', name: 'Bitcoin' },
     { id: 'ethereum', symbol: 'ETH', name: 'Ethereum' },
     { id: 'solana', symbol: 'SOL', name: 'Solana' },
+    { id: 'nano', symbol: 'XNO', name: 'Nano' },
 ];
 
 export function createCryptoTrackerNode(config, width, height, xPosition, yPosition) {
@@ -42,7 +43,7 @@ export function createCryptoTrackerNode(config, width, height, xPosition, yPosit
     });
     container.add_child(mainLayout);
 
-    // ── Fejléc: Bal oldalon MARKETS jelzés, Jobb oldalon a 3 gomb (BTC, ETH, SOL) ──
+    // ── Fejléc: Bal oldalon MARKETS jelzés, Jobb oldalon a 4 gomb (BTC, ETH, SOL, XNO) ──
     const headerBox = new St.BoxLayout({
         orientation: Clutter.Orientation.HORIZONTAL,
         x_expand: true,
