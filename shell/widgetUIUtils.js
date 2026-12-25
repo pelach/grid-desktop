@@ -115,17 +115,21 @@ export function resolveWidgetGlassHighlight(config) {
     const isDark = isDarkBackgroundColor(bgColor);
 
     if (isDark) {
-        return 'border: 1.5px solid rgba(0, 0, 0, 0.75);';
+        // Sötét widget: vékony külső fekete kontúr + finom belső fehér üvegél + lágy árnyék
+        return 'border: 1px solid rgba(0, 0, 0, 0.35); ' +
+               'box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.09);';
     }
     const match = bgColor.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
     if (match) {
         const r = Math.max(0, Math.round(parseInt(match[1], 10) * 0.70));
         const g = Math.max(0, Math.round(parseInt(match[2], 10) * 0.70));
         const b = Math.max(0, Math.round(parseInt(match[3], 10) * 0.70));
-        return `border: 1.5px solid rgba(${r}, ${g}, ${b}, 0.85);`;
+        return `border: 1px solid rgba(${r}, ${g}, ${b}, 0.45); ` +
+               'box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);';
     }
 
-    return 'border: 1.5px solid rgba(0, 0, 0, 0.25);';
+    return 'border: 1px solid rgba(0, 0, 0, 0.20); ' +
+           'box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);';
 }
 
 
