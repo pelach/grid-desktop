@@ -165,7 +165,7 @@ export function syncDesktopIcons(settings, forceOrganize = false) {
 
     if (showHome) {
         currentFiles.push({
-            name: GLib.get_user_name() || 'Saját mappa',
+            name: GLib.get_user_name() || 'Home',
             uri: Gio.File.new_for_path(GLib.get_home_dir()).get_uri(),
             icon: 'user-home',
             isSpecial: true,
@@ -184,7 +184,7 @@ export function syncDesktopIcons(settings, forceOrganize = false) {
         } catch (e) {}
 
         currentFiles.push({
-            name: 'Kuka',
+            name: 'Trash',
             uri: 'trash:///',
             icon: trashIcon,
             isSpecial: true,
