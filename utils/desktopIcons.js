@@ -7,6 +7,14 @@ import { getTargetMonitor, getPanelHeight } from '../desktopGrid/helpers.js';
 import { DesktopGrid } from '../desktopGrid/index.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
+let _DesktopAppInfo = Gio.DesktopAppInfo;
+try {
+    const GioUnix = (await import('gi://GioUnix')).default;
+    if (GioUnix?.DesktopAppInfo) {
+        _DesktopAppInfo = GioUnix.DesktopAppInfo;
+    }
+} catch (e) {}
+
 const TAG_KEYS = ['Red', 'Orange', 'Yellow', 'Green', 'Blue', 'Purple', 'Gray'];
 
 function syncDesktopTagSymlinks(gfile) {
@@ -68,12 +76,22 @@ function getThumbnailForUri(uri) {
 
 let _monitor = null;
 let _monitorTimeoutId = null;
+let _mountIdleId = 0;
+let _initialIdleId = 0;
+let _sleepTimerIds = [];
 let _trashMonitor = null;
 let _trashSignalId = 0;
 let _volumeMonitor = null;
 let _mountSignals = [];
 let _loginManager = null;
 let _sleepSignalId = 0;
+
+function _clearSleepTimers() {
+    if (_sleepTimerIds.length > 0) {
+        _sleepTimerIds.forEach(id => GLib.Source.remove(id));
+        _sleepTimerIds = [];
+    }
+}
 
 export function syncDesktopIcons(settings, forceOrganize = false) {
     if (!settings) return false;
@@ -184,64 +202,68 @@ export function syncDesktopIcons(settings, forceOrganize = false) {
             Gio.FileQueryInfoFlags.NONE,
             null
         );
-        let info;
-        while ((info = enumerator.next_file(null)) !== null) {
-            const fileName = info.get_name();
-            if (fileName.startsWith('.')) continue;
+        try {
+            let info;
+            while ((info = enumerator.next_file(null)) !== null) {
+                const fileName = info.get_name();
+                if (fileName.startsWith('.')) continue;
 
-            const childFile = directory.get_child(fileName);
-            let displayName = info.get_display_name() || fileName;
-            let iconString = info.get_icon() ? info.get_icon().to_string() : 'text-x-generic';
-            let isDesktopEntry = false;
+                const childFile = directory.get_child(fileName);
+                let displayName = info.get_display_name() || fileName;
+                let iconString = info.get_icon() ? info.get_icon().to_string() : 'text-x-generic';
+                let isDesktopEntry = false;
 
-            const filePath = childFile.get_path();
-            const fileUri = childFile.get_uri();
+                const filePath = childFile.get_path();
+                const fileUri = childFile.get_uri();
 
-            const isImage = /\.(png|jpe?g|webp|gif|svg)$/i.test(fileName);
-            if (isImage && filePath) {
-                iconString = filePath;
-            } else {
-                const thumb = getThumbnailForUri(fileUri);
-                if (thumb) {
-                    iconString = thumb;
+                const isImage = /\.(png|jpe?g|webp|gif|svg)$/i.test(fileName);
+                if (isImage && filePath) {
+                    iconString = filePath;
+                } else {
+                    const thumb = getThumbnailForUri(fileUri);
+                    if (thumb) {
+                        iconString = thumb;
+                    }
                 }
-            }
 
-            if (fileName.endsWith('.desktop')) {
-                try {
-                    const appInfo = Gio.DesktopAppInfo?.new_from_filename
-                        ? Gio.DesktopAppInfo.new_from_filename(childFile.get_path())
-                        : null;
-                    if (appInfo) {
-                        displayName = appInfo.get_name() || displayName;
-                        const gicon = appInfo.get_icon();
-                        if (gicon) {
-                            iconString = gicon.to_string();
+                if (fileName.endsWith('.desktop')) {
+                    try {
+                        const appInfo = _DesktopAppInfo?.new_from_filename
+                            ? _DesktopAppInfo.new_from_filename(childFile.get_path())
+                            : null;
+                        if (appInfo) {
+                            displayName = appInfo.get_name() || displayName;
+                            const gicon = appInfo.get_icon();
+                            if (gicon) {
+                                iconString = gicon.to_string();
 
-                            if (!iconString.startsWith('/')) {
-                                const userIconDir = `${GLib.get_home_dir()}/.local/share/icons/hicolor`;
-                                const sizes = ['128x128', '256x256', '48x48', '64x64', '32x32'];
-                                for (const sz of sizes) {
-                                    const testPath = `${userIconDir}/${sz}/apps/${iconString}.png`;
-                                    if (GLib.file_test(testPath, GLib.FileTest.EXISTS)) {
-                                        iconString = testPath;
-                                        break;
+                                if (!iconString.startsWith('/')) {
+                                    const userIconDir = `${GLib.get_home_dir()}/.local/share/icons/hicolor`;
+                                    const sizes = ['128x128', '256x256', '48x48', '64x64', '32x32'];
+                                    for (const sz of sizes) {
+                                        const testPath = `${userIconDir}/${sz}/apps/${iconString}.png`;
+                                        if (GLib.file_test(testPath, GLib.FileTest.EXISTS)) {
+                                            iconString = testPath;
+                                            break;
+                                        }
                                     }
                                 }
                             }
+                            isDesktopEntry = true;
                         }
-                        isDesktopEntry = true;
-                    }
-                } catch (err) {}
-            }
+                    } catch (err) {}
+                }
 
-            currentFiles.push({
-                name: displayName,
-                uri: childFile.get_uri(),
-                path: childFile.get_path(),
-                icon: iconString,
-                isDesktopEntry: isDesktopEntry
-            });
+                currentFiles.push({
+                    name: displayName,
+                    uri: childFile.get_uri(),
+                    path: childFile.get_path(),
+                    icon: iconString,
+                    isDesktopEntry: isDesktopEntry
+                });
+            }
+        } finally {
+            try { enumerator.close(null); } catch (e) {}
         }
     } catch (e) {
         return false;
@@ -470,7 +492,7 @@ export function monitorDesktop(settings, callback) {
     const desktopPath = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DESKTOP) || `${GLib.get_home_dir()}/Desktop`;
     const desktopFile = Gio.File.new_for_path(desktopPath);
     try {
-        _monitor = desktopFile.monitor_directory(Gio.FileMonitorFlags.WATCH_MOUNTES, null);
+        _monitor = desktopFile.monitor_directory(Gio.FileMonitorFlags.WATCH_MOUNTS, null);
         _monitor.connect('changed', (_monitorObj, file, _otherFile, eventType) => {
             if (eventType === Gio.FileMonitorEvent.ATTRIBUTE_CHANGED && file) {
                 const changedUri = file.get_uri();
@@ -506,7 +528,7 @@ export function monitorDesktop(settings, callback) {
 
     try {
         const trashFile = Gio.File.new_for_uri('trash:///');
-        _trashMonitor = trashFile.monitor_directory(Gio.FileMonitorFlags.WATCH_MOUNTES, null);
+        _trashMonitor = trashFile.monitor_directory(Gio.FileMonitorFlags.WATCH_MOUNTS, null);
         _trashSignalId = _trashMonitor.connect('changed', () => {
             if (_monitorTimeoutId) {
                 GLib.Source.remove(_monitorTimeoutId);
@@ -535,7 +557,12 @@ export function monitorDesktop(settings, callback) {
                 }
                 const modified = syncDesktopIcons(settings, false);
                 if (modified && callback) {
-                    GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+                    if (_mountIdleId) {
+                        GLib.Source.remove(_mountIdleId);
+                        _mountIdleId = 0;
+                    }
+                    _mountIdleId = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+                        _mountIdleId = 0;
                         callback();
                         return GLib.SOURCE_REMOVE;
                     });
@@ -552,33 +579,48 @@ export function monitorDesktop(settings, callback) {
     } catch (e) {}
 
     try {
-        _loginManager = Gio.DBusProxy.new_for_bus_sync(
+        Gio.DBusProxy.new_for_bus(
             Gio.BusType.SYSTEM,
             Gio.DBusProxyFlags.NONE,
             null,
             'org.freedesktop.login1',
             '/org/freedesktop/login1',
             'org.freedesktop.login1.Manager',
-            null
-        );
-
-        _sleepSignalId = _loginManager.connect('g-signal', (proxy, sender, [signalName, params]) => {
-            if (signalName === 'PrepareForSleep') {
-                const isSleeping = params.get_child_value(0).get_boolean();
-                if (!isSleeping) {
-                    [1000, 3000, 6000].forEach(delay => {
-                        GLib.timeout_add(GLib.PRIORITY_DEFAULT, delay, () => {
-                            const mod = syncDesktopIcons(settings, false);
-                            if (mod && callback) callback();
-                            return GLib.SOURCE_REMOVE;
-                        });
+            null,
+            (_proxy, res) => {
+                try {
+                    const proxy = Gio.DBusProxy.new_for_bus_finish(res);
+                    if (!_monitor)
+                        return;
+                    _loginManager = proxy;
+                    _sleepSignalId = _loginManager.connect('g-signal', (_p, _sender, [signalName, params]) => {
+                        if (signalName === 'PrepareForSleep') {
+                            const isSleeping = params.get_child_value(0).get_boolean();
+                            if (!isSleeping) {
+                                _clearSleepTimers();
+                                [1000, 3000, 6000].forEach(delay => {
+                                    const id = GLib.timeout_add(GLib.PRIORITY_DEFAULT, delay, () => {
+                                        _sleepTimerIds = _sleepTimerIds.filter(t => t !== id);
+                                        const mod = syncDesktopIcons(settings, false);
+                                        if (mod && callback) callback();
+                                        return GLib.SOURCE_REMOVE;
+                                    });
+                                    _sleepTimerIds.push(id);
+                                });
+                            }
+                        }
                     });
-                }
+                } catch (e) {}
             }
-        });
+        );
     } catch (e) {}
 
-    GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+    if (_initialIdleId) {
+        GLib.Source.remove(_initialIdleId);
+        _initialIdleId = 0;
+    }
+    _initialIdleId = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+        _initialIdleId = 0;
         const mod = syncDesktopIcons(settings, false);
         if (mod && callback) callback();
         return GLib.SOURCE_REMOVE;
@@ -590,6 +632,15 @@ export function stopMonitor() {
         GLib.Source.remove(_monitorTimeoutId);
         _monitorTimeoutId = null;
     }
+    if (_mountIdleId) {
+        GLib.Source.remove(_mountIdleId);
+        _mountIdleId = 0;
+    }
+    if (_initialIdleId) {
+        GLib.Source.remove(_initialIdleId);
+        _initialIdleId = 0;
+    }
+    _clearSleepTimers();
     if (_monitor) {
         _monitor.cancel();
         _monitor = null;

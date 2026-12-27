@@ -60,6 +60,9 @@ export default class GridgetsExtension extends Extension {
         }
 
         this._desktopGrids = [];
+        this._volumeMonitor = null;
+        this._volumeSignals = [];
+        this._volumeDebounceId = 0;
 
         this._monitorsChangedId = Main.layoutManager.connect('monitors-changed', () => {
             if (this._monitorsChangedTimeoutId > 0) {
@@ -106,38 +109,7 @@ export default class GridgetsExtension extends Extension {
             this._settings.connect('changed::global-border-radius', () => this._rebuildGrids())
         );
 
-        
         this._screenTimeRelease = screenTimeEngine.acquire();
-
-        //syncDesktopIcons(this._settings, false);
-        
-        // --- Volume és Meghajtó figyelő (pendrive / hálózati csatolások) ---
-        this._volumeMonitor = Gio.VolumeMonitor.get();
-        this._volumeSignals = [];
-        this._volumeDebounceId = 0;
-
-        const onStorageStateChanged = () => {
-            if (this._volumeDebounceId > 0) {
-                GLib.Source.remove(this._volumeDebounceId);
-            }
-            this._volumeDebounceId = GLib.timeout_add(GLib.PRIORITY_DEFAULT_IDLE, 300, () => {
-                this._volumeDebounceId = 0;
-                if (this._settings) {
-                    syncDesktopIcons(this._settings, false);
-                }
-                return GLib.SOURCE_REMOVE;
-            });
-        };
-
-        this._volumeSignals.push(
-            this._volumeMonitor.connect('mount-added', onStorageStateChanged),
-            this._volumeMonitor.connect('mount-removed', onStorageStateChanged),
-            this._volumeMonitor.connect('volume-added', onStorageStateChanged),
-            this._volumeMonitor.connect('volume-removed', onStorageStateChanged),
-            this._volumeMonitor.connect('drive-connected', onStorageStateChanged),
-            this._volumeMonitor.connect('drive-disconnected', onStorageStateChanged)
-        );
-        // ------------------------------------------------------------------  
 
         this._interfaceSignalId = this._interfaceSettings.connect('changed::color-scheme', () => {
             if (this._settings.get_boolean('follow-system-theme'))
@@ -166,15 +138,17 @@ export default class GridgetsExtension extends Extension {
                     Main.layoutManager.disconnect(this._startupCompleteId);
                     this._startupCompleteId = 0;
                 }
+                this._setupVolumeMonitor();
                 syncDesktopIcons(this._settings, false);
                 this._createAndShowGrids();
             });
         } else {
+            this._setupVolumeMonitor();
             syncDesktopIcons(this._settings, false);
             this._createAndShowGrids();
         }
 
-        // network figyelés - frissítés-
+        // network figyelés - frissítés
         this._netMonitor = Gio.NetworkMonitor.get_default();
         this._netDebounceId = 0;
         this._netSignalId = this._netMonitor.connect('network-changed', (_monitor, available) => {
@@ -216,8 +190,40 @@ export default class GridgetsExtension extends Extension {
         );
     }
 
+    _setupVolumeMonitor() {
+        if (this._volumeMonitor || !this._settings)
+            return;
+
+        // --- Volume és Meghajtó figyelő (pendrive / hálózati csatolások) ---
+        this._volumeMonitor = Gio.VolumeMonitor.get();
+        this._volumeSignals = [];
+        this._volumeDebounceId = 0;
+
+        const onStorageStateChanged = () => {
+            if (this._volumeDebounceId > 0) {
+                GLib.Source.remove(this._volumeDebounceId);
+            }
+            this._volumeDebounceId = GLib.timeout_add(GLib.PRIORITY_DEFAULT_IDLE, 300, () => {
+                this._volumeDebounceId = 0;
+                if (this._settings) {
+                    syncDesktopIcons(this._settings, false);
+                }
+                return GLib.SOURCE_REMOVE;
+            });
+        };
+
+        this._volumeSignals.push(
+            this._volumeMonitor.connect('mount-added', onStorageStateChanged),
+            this._volumeMonitor.connect('mount-removed', onStorageStateChanged),
+            this._volumeMonitor.connect('volume-added', onStorageStateChanged),
+            this._volumeMonitor.connect('volume-removed', onStorageStateChanged),
+            this._volumeMonitor.connect('drive-connected', onStorageStateChanged),
+            this._volumeMonitor.connect('drive-disconnected', onStorageStateChanged)
+        );
+        // ------------------------------------------------------------------
+    }
+
     disable() {
-        
         if (this._dbusImpl) {
             this._dbusImpl.unexport();
             this._dbusImpl = null;
@@ -225,7 +231,7 @@ export default class GridgetsExtension extends Extension {
 
         stopMonitor();
         disableDashContextMenu();
-        
+
         // VolumeMonitor szignálok lecsatolása memóriaszivárgás ellen
         if (this._volumeDebounceId > 0) {
             GLib.Source.remove(this._volumeDebounceId);
