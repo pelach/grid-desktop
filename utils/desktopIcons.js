@@ -209,7 +209,9 @@ export function syncDesktopIcons(settings, forceOrganize = false) {
 
             if (fileName.endsWith('.desktop')) {
                 try {
-                    const appInfo = Gio.DesktopAppInfo.new_from_filename(childFile.get_path());
+                    const appInfo = Gio.DesktopAppInfo?.new_from_filename
+                        ? Gio.DesktopAppInfo.new_from_filename(childFile.get_path())
+                        : null;
                     if (appInfo) {
                         displayName = appInfo.get_name() || displayName;
                         const gicon = appInfo.get_icon();

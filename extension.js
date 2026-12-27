@@ -109,7 +109,7 @@ export default class GridgetsExtension extends Extension {
         
         this._screenTimeRelease = screenTimeEngine.acquire();
 
-        syncDesktopIcons(this._settings, false);
+        //syncDesktopIcons(this._settings, false);
         
         // --- Volume és Meghajtó figyelő (pendrive / hálózati csatolások) ---
         this._volumeMonitor = Gio.VolumeMonitor.get();
@@ -118,7 +118,7 @@ export default class GridgetsExtension extends Extension {
 
         const onStorageStateChanged = () => {
             if (this._volumeDebounceId > 0) {
-                GLib.source_remove(this._volumeDebounceId);
+                GLib.Source.remove(this._volumeDebounceId);
             }
             this._volumeDebounceId = GLib.timeout_add(GLib.PRIORITY_DEFAULT_IDLE, 300, () => {
                 this._volumeDebounceId = 0;
@@ -228,7 +228,7 @@ export default class GridgetsExtension extends Extension {
         
         // VolumeMonitor szignálok lecsatolása memóriaszivárgás ellen
         if (this._volumeDebounceId > 0) {
-            GLib.source_remove(this._volumeDebounceId);
+            GLib.Source.remove(this._volumeDebounceId);
             this._volumeDebounceId = 0;
         }
         if (this._volumeMonitor && this._volumeSignals) {
@@ -238,7 +238,7 @@ export default class GridgetsExtension extends Extension {
         }
 
         if (this._monitorsChangedTimeoutId > 0) {
-            GLib.source.remove(this._monitorsChangedTimeoutId);
+            GLib.Source.remove(this._monitorsChangedTimeoutId);
             this._monitorsChangedTimeoutId = 0;
         }
         if (this._monitorsChangedId > 0) {

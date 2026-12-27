@@ -1,15 +1,7 @@
 import Gio from 'gi://Gio';
 
 function isMountActuallyActive(uri) {
-    if (!uri) return false;
-    try {
-        const file = Gio.File.new_for_uri(uri);
-        // Csak alapadatokat kérünk le, nem listázzuk a teljes könyvtártartalmat
-        const info = file.query_info('standard::name', Gio.FileQueryInfoFlags.NONE, null);
-        return info !== null;
-    } catch (e) {
-        return false;
-    }
+    return Boolean(uri);
 }
 
 export function getNetworkLocationIcons() {
