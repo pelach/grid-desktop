@@ -38,7 +38,7 @@ const MIN_CONTRIBUTION_WEEKS = 8;
 const MAX_CONTRIBUTION_WEEKS = 30;
 const AVATAR_REQUEST_SIZE_PX = 64;
 
-const LEVEL_COLORS = ['#39d353', '#26a641', '#006d32', '#0e4429'];
+const LEVEL_COLORS = ['#39d353', '#26a641', '#006d32', '#1a5f38'];
 
 const REFRESH_INTERVAL_SECONDS = 600;
 const HTTP_STATUS_OK = 200;
@@ -251,6 +251,7 @@ export function createGithubNode(config, width, height, xPosition, yPosition) {
     }
 
     function renderDayLabels() {
+        if (!container.get_stage() || container.width <= 0) return;
         dayLabelsColumn.destroy_all_children();
         dayLabelsColumn.style = `width: ${px(DAY_LABELS_WIDTH_PX)}px; spacing: ${cellGap()}px;`;
 
@@ -314,6 +315,7 @@ export function createGithubNode(config, width, height, xPosition, yPosition) {
     }
 
     function renderMatrix(contributionsByDate) {
+        if (!container.get_stage() || container.width <= 0) return;
         const byDate = contributionsByDate || latestByDate;
 
         const size = cellSize();
@@ -347,7 +349,7 @@ export function createGithubNode(config, width, height, xPosition, yPosition) {
             cells.push({
                 x: column * (size + gap),
                 y: row * (size + gap),
-                color: cellColorFor(contributionLevel(byDate.get(dateKey) ?? 0)),
+                color: cellColorFor(byDate.get(dateKey) ?? 0),
             });
         }
 
@@ -431,7 +433,12 @@ export function createGithubNode(config, width, height, xPosition, yPosition) {
             const yearKeys = Object.keys(data.total || {});
             if (yearKeys.length > 0) latestYear = yearKeys[yearKeys.length - 1];
 
-            data.contributions.forEach(day => byDate.set(day.date, day.count || 0));
+            data.contributions.forEach(day => {
+                const level = typeof day.level === 'number'
+                    ? Math.max(0, Math.min(4, day.level))
+                    : contributionLevel(day.count || 0);
+                byDate.set(day.date, level);
+            });
 
             badgeLabel.text = `${(latestYear ? data.total[latestYear] : 0).toLocaleString()} contributions`;
             lastSyncTime = GLib.DateTime.new_now_local();
