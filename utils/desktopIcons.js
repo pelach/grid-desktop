@@ -7,13 +7,18 @@ import { getTargetMonitor, getPanelHeight } from '../desktopGrid/helpers.js';
 import { DesktopGrid } from '../desktopGrid/index.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-let _DesktopAppInfo = Gio.DesktopAppInfo;
+
+let _DesktopAppInfo = null;
 try {
     const GioUnix = (await import('gi://GioUnix')).default;
     if (GioUnix?.DesktopAppInfo) {
         _DesktopAppInfo = GioUnix.DesktopAppInfo;
     }
 } catch (e) {}
+if (!_DesktopAppInfo) {
+    _DesktopAppInfo = Gio.DesktopAppInfo;
+}
+
 
 const TAG_KEYS = ['Red', 'Orange', 'Yellow', 'Green', 'Blue', 'Purple', 'Gray'];
 
